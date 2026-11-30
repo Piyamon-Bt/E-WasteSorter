@@ -300,3 +300,35 @@ def test_repair_that_does_not_change_the_grade_says_why():
     battery = next(a for a in advice if a.target == "Battery")
     assert battery.advice == "repair" and battery.value_gain is None
     assert "stays C because sound is at level 3" in battery.reason
+
+
+import pytest  # noqa: E402
+
+
+@pytest.mark.parametrize("check_id, measure, value", [
+    ("battery", "battery_health_pct", 120), ("battery", "battery_health_pct", -5), ("battery", "battery_health_pct", 0),
+    ("display", "dead_pixels", -1), ("display", "dead_pixels", 2.5), ("battery", "cycle_count", 99999),
+])
+def test_impossible_measurements_are_rejected_not_used(check_id, measure, value):
+    device = "laptop" if measure == "cycle_count" else "mobile"
+    answers = all_pass(device, **{check_id: CheckResponse(check_id=check_id, answer="pass", measurements={measure: value})})
+    result = fc.evaluate(device, [], [], answers)
+    o = outcome(result, check_id)
+    assert o.measurements == {} and o.status == "pass" and o.level == 0
+    assert any("not possible" in c or "whole number" in c for c in result.clarifications)
+    assert not result.complete  # the user is asked to fix it
+
+
+def test_valid_edge_values_are_accepted():
+    answers = all_pass(battery=CheckResponse(check_id="battery", answer="pass", measurements={"battery_health_pct": 100}))
+    assert outcome(fc.evaluate("mobile", [], [], answers), "battery").measurements == {"battery_health_pct": 100}
+
+
+def test_location_and_identity_inputs_are_bounded(client):
+    body = {"device_type": "mobile", "country": "TH", "area": "Bangkok", "latitude": 200, "longitude": 100}
+    assert client.post("/api/services/nearby", json=body, headers=HEADERS).status_code == 422
+    assert client.post("/api/services/nearby", json={**body, "latitude": 13.7, "country": "1!"}, headers=HEADERS).status_code == 422
+    assert client.post("/api/services/nearby", json={**body, "latitude": 13.7, "area": "x" * 101}, headers=HEADERS).status_code == 422
+    identity = {"status": "confirmed", "brand": "A" * 81}
+    r = client.post("/api/market/prices", json={"device_type": "mobile", "identity": identity, "country": "TH"}, headers=HEADERS)
+    assert r.status_code == 422

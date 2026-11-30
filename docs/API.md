@@ -36,7 +36,7 @@ Project budget summary from the ledger (estimates).
 
 ## GET /api/standards
 
-The shared 0–4 severity standard: `level_names`, `parts[]` (`id`, `label`, `core`, five `anchors`), `checks[]` (`check_id`, `core`, five `anchors`, `measures`), `measures[]` (`id`, `label`, `unit`, `how_to` per platform, `bands` → level) and `grades` (A–D meanings). The AI receives the same anchors.
+The shared 0–4 severity standard: `level_names`, `parts[]` (`id`, `label`, `core`, five `anchors`), `checks[]` (`check_id`, `core`, five `anchors`, `measures`), `measures[]` (`id`, `label`, `unit`, `how_to` (platform → numbered steps), `bands` → level, valid range `min_value`–`max_value`, `integer`) and `grades` (A–D meanings). The AI receives the same anchors.
 
 ## POST /api/assessments/physical
 
@@ -75,7 +75,7 @@ Returns `safety` (`blocked`, `risks[]` with `confirmed_by_user`|`unresolved`|`cl
 
 ## POST /api/checks/evaluate
 
-The same body plus `responses: [{"check_id":"power_on","answer":"pass|fail|unsure|unable|null","note":"","accessory_check":null}]`. `accessory_check` applies to `charging` only: `known_working` or `unverified`. Each response may also carry `level` (0–4), `level_source` (`user`|`measurement`|`follow_up`) and `measurements` (e.g. `{"battery_health_pct": 76}`). A measurement sets the level; at level 2 or more it counts as a fault even if the answer was Pass. Returns `outcomes[]` (`status` adds `not_answered`, `unavailable_power_failed`, `blocked_by_safety`; plus `level`, `level_source`, `level_note`, `measurements`), `clarifications`, `conditional_findings`, `complete`, `disclaimer`.
+The same body plus `responses: [{"check_id":"power_on","answer":"pass|fail|unsure|unable|null","note":"","accessory_check":null}]`. `accessory_check` applies to `charging` only: `known_working` or `unverified`. Each response may also carry `level` (0–4), `level_source` (`user`|`measurement`|`follow_up`) and `measurements` (e.g. `{"battery_health_pct": 76}`). A measurement sets the level; at level 2 or more it counts as a fault even if the answer was Pass. Values outside the valid range (for example battery health above 100% or below 1%, negative counts, fractional counts) are ignored and reported in `clarifications`, so the result stays incomplete until fixed. Returns `outcomes[]` (`status` adds `not_answered`, `unavailable_power_failed`, `blocked_by_safety`; plus `level`, `level_source`, `level_note`, `measurements`), `clarifications`, `conditional_findings`, `complete`, `disclaimer`.
 
 ## POST /api/checks/follow-up
 

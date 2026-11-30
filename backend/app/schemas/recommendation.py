@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .common import DeviceType, Money
 from .functional import FunctionalEvaluation
@@ -12,8 +12,8 @@ Action = Literal["reuse", "resell_as_is", "repair_then_reuse", "repair_then_rese
 
 
 class LocationChoice(BaseModel):
-    country: str
-    area: str | None = None
+    country: str = Field(pattern=r"^[A-Za-z]{2}$")
+    area: str | None = Field(default=None, max_length=100)
     used_device_location: bool = False
 
 

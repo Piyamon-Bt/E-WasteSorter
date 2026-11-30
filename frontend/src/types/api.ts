@@ -147,8 +147,11 @@ export interface Measure {
   label: string
   unit: string
   higher_is_better: boolean
-  how_to: Record<string, string>
+  how_to: Record<string, string[]>
   bands: MeasureBand[]
+  min_value: number
+  max_value: number
+  integer: boolean
 }
 
 export interface CheckDefinition {

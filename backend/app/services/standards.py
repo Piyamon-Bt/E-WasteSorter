@@ -86,44 +86,59 @@ PART_IDS = [p.id for p in PART_SCALES]
 
 # ---- Functional checks: one 0–4 scale per check, plus optional standard measurements ----
 
+# Step-by-step paths per platform, shown as numbered steps. Menu names follow current OS versions
+# (iOS 17+, macOS 13+, Windows 10/11); older versions may name a menu slightly differently.
 BATTERY_HOW_TO = {
-    "iPhone": "Settings → Battery → Battery Health & Charging → Maximum Capacity.",
-    "Android": "Settings → Battery (or Device care → Battery). Many phones do not show health; leave it empty if yours does not.",
-    "Samsung": "Samsung Members app → Support → Phone diagnostics → Battery status.",
-    "MacBook": "Hold Option, click the Apple menu → System Information → Power → Health Information (Condition and Cycle Count). "
-               "Maximum Capacity is in System Settings → Battery → Battery Health.",
-    "Windows": "Open Command Prompt, run `powercfg /batteryreport`, open the battery-report.html it creates, and divide "
-               "FULL CHARGE CAPACITY by DESIGN CAPACITY.",
+    "iPhone": ["Open Settings", "Tap Battery", "Tap Battery Health & Charging", "Read Maximum Capacity (%)"],
+    "Samsung": ["Open the Samsung Members app", "Tap Support", "Tap Phone diagnostics", "Tap Battery status",
+                "Read the capacity or health shown"],
+    "Other Android": ["Open Settings", "Tap Battery (or Device care → Battery)",
+                      "Look for Battery health. Many phones do not show it: leave the box empty"],
+    "MacBook": ["Click the Apple menu (top left)", "Open System Settings", "Click Battery",
+                "Click the ⓘ next to Battery Health", "Read Maximum Capacity (%)"],
+    "Windows": ["Press Start, type cmd, open Command Prompt", "Type powercfg /batteryreport and press Enter",
+                "Open the battery-report.html file it names (in your user folder)",
+                "Under Installed batteries: Full charge capacity ÷ Design capacity × 100"],
 }
 CYCLE_HOW_TO = {
-    "MacBook": "Hold Option, click the Apple menu → System Information → Power → Cycle Count.",
-    "Windows": "Run `powercfg /batteryreport` in Command Prompt; the report shows CYCLE COUNT (not all laptops report it).",
+    "MacBook": ["Click the Apple menu (top left)", "Open System Settings", "Click General, then About",
+                "Scroll down and click System Report…", "In the left list, click Power",
+                "Under Health Information, read Cycle Count"],
+    "Windows": ["Press Start, type cmd, open Command Prompt", "Type powercfg /batteryreport and press Enter",
+                "Open the battery-report.html file it names (in your user folder)",
+                "Under Installed batteries, read Cycle count (some laptops leave it blank)"],
 }
 DEAD_PIXEL_HOW_TO = {
-    "Any device": "Open a full-screen pure white image, then a pure black one, and count dots that stay black, white or coloured.",
+    "Any device": ["Set the screen to full brightness", "Open a full-screen pure white image",
+                   "Then open a pure black one", "Count dots that stay black, white or coloured"],
 }
 DEAD_KEY_HOW_TO = {
-    "Any device": "Open a text editor and press every key once. Count keys that do not type or need extra force.",
+    "Any device": ["Open Notes, Notepad or any text box", "Press every key once, row by row",
+                   "Count keys that do not type or need extra force"],
 }
 
 BATTERY_HEALTH = Measure(
     id="battery_health_pct", label="Battery maximum capacity", unit="%", higher_is_better=True, how_to=BATTERY_HOW_TO,
+    min_value=1, max_value=100,
     # Apple treats below 80% as a battery that needs service; shops use similar cut-offs.
     bands=[MeasureBand(at_least=85, level=0), MeasureBand(at_least=80, level=1), MeasureBand(at_least=70, level=2),
            MeasureBand(at_least=60, level=3), MeasureBand(at_least=0, level=4)],
 )
 CYCLE_COUNT = Measure(
     id="cycle_count", label="Battery cycle count", unit="cycles", higher_is_better=False, how_to=CYCLE_HOW_TO,
+    min_value=0, max_value=5000, integer=True,
     bands=[MeasureBand(at_most=300, level=0), MeasureBand(at_most=600, level=1), MeasureBand(at_most=1000, level=2),
            MeasureBand(at_most=1500, level=3), MeasureBand(at_most=1e9, level=4)],
 )
 DEAD_PIXELS = Measure(
     id="dead_pixels", label="Dead or stuck pixels", unit="dots", higher_is_better=False, how_to=DEAD_PIXEL_HOW_TO,
+    min_value=0, max_value=10000, integer=True,
     bands=[MeasureBand(at_most=0, level=0), MeasureBand(at_most=2, level=1), MeasureBand(at_most=5, level=2),
            MeasureBand(at_most=20, level=3), MeasureBand(at_most=1e9, level=4)],
 )
 DEAD_KEYS = Measure(
     id="dead_keys", label="Keys that do not work", unit="keys", higher_is_better=False, how_to=DEAD_KEY_HOW_TO,
+    min_value=0, max_value=150, integer=True,
     bands=[MeasureBand(at_most=0, level=0), MeasureBand(at_most=1, level=2), MeasureBand(at_most=3, level=3),
            MeasureBand(at_most=1e9, level=4)],
 )

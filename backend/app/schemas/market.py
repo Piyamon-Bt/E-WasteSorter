@@ -24,11 +24,11 @@ class ConfirmedIdentity(BaseModel):
     """Identity as confirmed by the user. Separate from what the photos prove."""
 
     status: Literal["confirmed", "candidate_selected", "unknown"]
-    brand: str | None = None
-    model: str | None = None
-    variant: str | None = None
-    storage: str | None = None
-    ram: str | None = None
+    brand: str | None = Field(default=None, max_length=80)
+    model: str | None = Field(default=None, max_length=80)
+    variant: str | None = Field(default=None, max_length=80)
+    storage: str | None = Field(default=None, max_length=80)
+    ram: str | None = Field(default=None, max_length=80)
     evidence_verified: bool = False
 
     def label(self) -> str:
@@ -93,8 +93,8 @@ class PriceIssue(BaseModel):
 class PriceRequest(BaseModel):
     device_type: DeviceType
     identity: ConfirmedIdentity
-    country: str = Field(min_length=2, max_length=2)
-    area: str | None = None
+    country: str = Field(pattern=r"^[A-Za-z]{2}$", description="ISO 3166-1 alpha-2 country code")
+    area: str | None = Field(default=None, max_length=100)
     condition_summary: list[str] = []
     damaged_parts: list[str] = []
     failed_checks: list[str] = []
@@ -123,10 +123,10 @@ class PriceResearch(BaseModel):
 
 class ServicesRequest(BaseModel):
     device_type: DeviceType
-    country: str = Field(min_length=2, max_length=2)
-    area: str | None = None
-    latitude: float | None = None
-    longitude: float | None = None
+    country: str = Field(pattern=r"^[A-Za-z]{2}$", description="ISO 3166-1 alpha-2 country code")
+    area: str | None = Field(default=None, max_length=100)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
     needs: list[ServiceCategory] = ["repair", "buyback", "recycling"]
 
 

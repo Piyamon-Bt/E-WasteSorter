@@ -33,8 +33,20 @@ class Measure(BaseModel):
     label: str
     unit: str
     higher_is_better: bool
-    how_to: dict[str, str]
+    how_to: dict[str, list[str]]  # platform → numbered steps
     bands: list[MeasureBand]
+    # Values outside this range are rejected (typos, negative numbers, "120%").
+    min_value: float
+    max_value: float
+    integer: bool = False
+
+    def problem(self, value: float) -> str | None:
+        """Why a value is not valid, or None."""
+        if not (self.min_value <= value <= self.max_value):
+            return f"{self.label}: {value:g} is not possible. Enter {self.min_value:g}–{self.max_value:g} {self.unit}."
+        if self.integer and value != int(value):
+            return f"{self.label}: enter a whole number of {self.unit}."
+        return None
 
 
 class CheckLevelScale(BaseModel):

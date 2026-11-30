@@ -65,38 +65,44 @@ function ObservationCard({ observation }: { observation: Observation }) {
       )}
       <h4 className="mt-1 text-[17px] font-medium text-ink">{shown.part}</h4>
       <p className="mt-2 text-[15px] text-ink">{shown.description}</p>
-      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[14px]">
-        <dt className="text-muted">Evidence</dt>
-        <dd className="text-ink">{shown.visible_evidence}</dd>
-        <dt className="text-muted">Uncertainty</dt>
-        <dd className="text-ink">
-          {shown.uncertainty} — {shown.uncertainty_reason}
-        </dd>
-        {rated && (
-          <>
-            <dt className="text-muted">Severity</dt>
-            <dd className="text-ink">
-              <span className="flex flex-wrap items-center gap-2">
-                {shown.severity !== null ? (
-                  <StatusPill tone={levelTone(shown.severity)}>
-                    AI: level {shown.severity} · {levelNames[shown.severity]}
-                  </StatusPill>
-                ) : (
-                  <StatusPill tone="neutral">AI: not rated from these photos</StatusPill>
-                )}
-                {review.userSeverity !== null && (
-                  <StatusPill tone={levelTone(review.userSeverity)}>
-                    You: level {review.userSeverity} · {levelNames[review.userSeverity]}
-                  </StatusPill>
-                )}
-              </span>
-              {shown.severity_reason && <span className="mt-1 block text-muted">{shown.severity_reason}</span>}
-            </dd>
-          </>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {rated &&
+          (shown.severity !== null ? (
+            <StatusPill tone={levelTone(shown.severity)}>
+              AI: level {shown.severity} · {levelNames[shown.severity]}
+            </StatusPill>
+          ) : (
+            <StatusPill tone="neutral">AI: not rated from these photos</StatusPill>
+          ))}
+        {rated && review.userSeverity !== null && (
+          <StatusPill tone={levelTone(review.userSeverity)}>
+            You: level {review.userSeverity} · {levelNames[review.userSeverity]}
+          </StatusPill>
         )}
-        <dt className="text-muted">Photos</dt>
-        <dd className="text-ink">{shown.views.map((v) => viewLabel(state.deviceType, v)).join(', ') || 'None'}</dd>
-      </dl>
+        <StatusPill tone={shown.uncertainty === 'low' ? 'good' : shown.uncertainty === 'medium' ? 'warn' : 'neutral'}>
+          {shown.uncertainty === 'low' ? 'Clear in photos' : shown.uncertainty === 'medium' ? 'Fairly clear' : 'Hard to see'}
+        </StatusPill>
+        <span className="text-[13px] text-muted">
+          {shown.views.map((v) => viewLabel(state.deviceType, v)).join(', ') || 'No photo'}
+        </span>
+      </div>
+      <details className="group mt-2 text-[14px]">
+        <summary className="min-h-9 cursor-pointer list-none py-1 text-accent">Why? Evidence and certainty</summary>
+        <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+          <dt className="text-muted">Evidence</dt>
+          <dd className="text-ink">{shown.visible_evidence}</dd>
+          <dt className="text-muted">Certainty</dt>
+          <dd className="text-ink">
+            {shown.uncertainty} uncertainty — {shown.uncertainty_reason}
+          </dd>
+          {rated && shown.severity_reason && (
+            <>
+              <dt className="text-muted">Level</dt>
+              <dd className="text-ink">{shown.severity_reason}</dd>
+            </>
+          )}
+        </dl>
+      </details>
       {photos.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
           {photos.map((p) => (

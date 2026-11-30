@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .common import DeviceType, ResultSource
 from .physical import Observation, ObservationReview, Uncertainty
@@ -65,7 +65,7 @@ LevelSource = Literal["user", "measurement", "follow_up"]
 class CheckResponse(BaseModel):
     check_id: str
     answer: CheckAnswer | None = None
-    note: str = ""
+    note: str = Field(default="", max_length=500)
     accessory_check: AccessoryCheck | None = None
     level: int | None = level_field()
     level_source: LevelSource | None = None
@@ -114,10 +114,10 @@ class FollowUpQuestion(BaseModel):
 
 
 class FollowUpAnswer(BaseModel):
-    question_id: str
-    check_id: str
-    question: str
-    answer: str
+    question_id: str = Field(max_length=60)
+    check_id: str = Field(max_length=60)
+    question: str = Field(max_length=300)
+    answer: str = Field(max_length=200)
 
 
 class CheckConclusion(BaseModel):

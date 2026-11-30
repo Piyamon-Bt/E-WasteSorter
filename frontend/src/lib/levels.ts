@@ -8,3 +8,13 @@ export function measureLevel(m: Measure, value: number): number | null {
   }
   return null
 }
+
+/** Why a typed value is not valid for this measurement, or null. Mirrors the backend check. */
+export function measureProblem(m: Measure, raw: string): string | null {
+  if (raw.trim() === '') return null
+  const value = Number(raw)
+  if (!Number.isFinite(value)) return 'Enter a number.'
+  if (value < m.min_value || value > m.max_value) return `Enter ${m.min_value}–${m.max_value} ${m.unit}.`
+  if (m.integer && !Number.isInteger(value)) return `Enter a whole number of ${m.unit}.`
+  return null
+}

@@ -3,6 +3,7 @@
 Everything here is plain rules. Function results are user-reported.
 """
 
+import math
 from dataclasses import dataclass
 
 from ..schemas.functional import (
@@ -180,6 +181,18 @@ def build_plan(device_type: str, observations: list[Observation], reviews: list[
     return FunctionalPlan(device_type=device_type, safety=safety, checks=checks, guidance=[] if safety.blocked else CHECK_GUIDANCE)
 
 
+def measurement_problems(c: CheckDefinition, r: CheckResponse | None) -> list[str]:
+    """Out-of-range or non-numeric measurements; they are ignored and the user is asked to fix them."""
+    allowed = {m.id: m for m in c.measures}
+    out = []
+    for k, v in (r.measurements if r else {}).items():
+        if k in allowed:
+            problem = allowed[k].problem(v) if math.isfinite(v) else f"{allowed[k].label}: not a number."
+            if problem:
+                out.append(problem)
+    return out
+
+
 def _level(c: CheckDefinition, r: CheckResponse | None, status: str):
     """Level 0–4 for one check: (status, level, source, note, measurements used).
 
@@ -187,7 +200,8 @@ def _level(c: CheckDefinition, r: CheckResponse | None, status: str):
     when given. At level 2 or more it counts as a fault even if the device otherwise works.
     """
     allowed = {m.id: m for m in c.measures}
-    measured = {k: v for k, v in (r.measurements if r else {}).items() if k in allowed}
+    measured = {k: v for k, v in (r.measurements if r else {}).items()
+                if k in allowed and math.isfinite(v) and allowed[k].problem(v) is None}
     m_levels = [(level_from_measure(k, v), allowed[k], v) for k, v in measured.items()]
     m_levels = [(lvl, m, v) for lvl, m, v in m_levels if lvl is not None]
     m_level = max((lvl for lvl, _, _ in m_levels), default=None)
@@ -253,6 +267,7 @@ def evaluate(
                     f"{c.label} was reported as Pass, which needs the device to be on. Please update the Power on answer."
                 )
         accessory = r.accessory_check if r and c.id == "charging" else None
+        clarifications.extend(measurement_problems(c, r))
         level, source, level_note, measured = None, None, "", {}
         if status in ("pass", "fail", "unsure", "unable", "not_answered"):
             status, level, source, level_note, measured = _level(c, r, status)

@@ -57,6 +57,8 @@ export const sections: SectionConfig[] = [
     intro:
       'Simple checks you can do without opening the device. Unknown is never treated as working, and missing answers keep the result conditional.',
     mediaSide: 'left',
+    // Check cards, level scales and measurement help need the full width.
+    fullWidth: true,
   },
   {
     id: 'identity',
