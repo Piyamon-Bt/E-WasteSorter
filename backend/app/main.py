@@ -17,7 +17,7 @@ settings = get_settings()
 app = FastAPI(title="E-waste Sorter API", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.frontend_origin],
+    allow_origins=settings.frontend_origins,
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "X-Assessment-Id", "X-Mock-Scenario"],
 )

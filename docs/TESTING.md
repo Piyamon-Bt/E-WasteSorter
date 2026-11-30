@@ -3,8 +3,8 @@
 ## Automated
 
 ```bash
-cd backend && .venv/bin/python -m pytest -q        # 91 tests, mock providers and fake clients only
-cd frontend && npm test                             # 18 tests: reducer, selectors, follow-up history, identity rules
+cd backend && .venv/bin/python -m pytest -q        # 108 tests, mock providers and fake clients only
+cd frontend && npm test                             # 34 tests: reducer, selectors, follow-up history, identity rules, photo formats and HEIC previews
 cd frontend && npm run typecheck && npm run lint && npm run build
 ```
 
@@ -34,6 +34,7 @@ Backend tests never call real services. Live-mode behavior is tested with fake O
 | Financial arithmetic, no double-counted labor | `test_financial_arithmetic_and_no_double_counted_labor`, `test_net_proceeds_are_gross_minus_repair_cost`, `test_combined_quote_is_not_added_to_part_and_labor_of_same_quality` |
 | Shared repair charged once; distinct repairs added; missing labor and unpriced causes are conditional | `test_shared_screen_repair_is_charged_once`, `test_shared_repair_with_all_causes_priced_is_complete`, `test_distinct_repairs_are_added`, `test_missing_labor_is_partial_and_not_definitively_ranked`, `test_unpriced_alternative_causes_keep_comparison_conditional` |
 | Sale channels never pooled; asking-price basis conditional | `test_low_buyback_and_high_asking_price_are_not_merged`, `test_asking_price_basis_is_conditional`, `test_options_on_different_channels_are_conditional`, `test_indicative_records_are_not_used_in_calculation` |
+| Every format (JPEG/JPG incl. MPO and CMYK, PNG incl. transparent/palette/16-bit, WebP, HEIC) accepted and sent as JPEG; previews | `test_every_supported_format_is_accepted_and_sent_as_jpeg`, `test_transparent_png_is_placed_on_white_not_black`, `test_heic_photo_is_accepted_and_converted_to_jpeg`, `test_heic_upload_runs_full_quality_checks`, `test_heic_preview_endpoint_returns_small_jpeg`, `test_preview_endpoint_rejects_non_images_and_oversized_files`, `test_preview_endpoint_never_uses_paid_providers`, frontend `lib/photos.test.ts` |
 | Follow-up upload limits before processing | `test_over_limit_follow_up_makes_no_provider_call`, `test_oversized_follow_up_file_is_rejected_before_processing` |
 | Rankings differ and explain | `test_rankings_can_differ_and_explain` |
 | Report provenance and mock labels | `test_report_is_traceable_and_labelled` |

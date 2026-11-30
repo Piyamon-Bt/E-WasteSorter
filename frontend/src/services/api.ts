@@ -53,7 +53,11 @@ async function request<T>(path: string, init: RequestInit, ctx?: RequestContext)
     res = await fetch(`${API_BASE}${path}`, { ...init, headers, signal: ctx?.signal })
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err
-    throw new ApiError(0, 'The backend is not reachable. Check that it is running on ' + API_BASE + '.')
+    throw new ApiError(
+      0,
+      `The backend is not reachable at ${API_BASE}, or it blocked this page. Check that it is running, and that ` +
+        `FRONTEND_ORIGIN in backend/.env includes ${window.location.origin}.`,
+    )
   }
   if (!res.ok) {
     let detail: { message?: string; slot_problems?: string[]; image_issues?: ImageQualityIssue[] } = {}
@@ -81,6 +85,15 @@ const json = (body: unknown): RequestInit => ({
 
 export const api = {
   health: () => request<Health>('/api/health', { method: 'GET' }),
+
+  /** JPEG preview for formats this browser cannot display (HEIC). Converted locally by the backend. */
+  async preview(file: File): Promise<Blob> {
+    const form = new FormData()
+    form.append('file', file, file.name)
+    const res = await fetch(`${API_BASE}/api/photos/preview`, { method: 'POST', body: form })
+    if (!res.ok) throw new ApiError(res.status, 'Preview unavailable.')
+    return res.blob()
+  },
 
   assessPhysical(deviceType: DeviceType, photos: SlotPhoto[], ctx: RequestContext) {
     const form = new FormData()

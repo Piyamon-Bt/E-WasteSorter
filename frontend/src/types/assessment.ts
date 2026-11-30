@@ -16,6 +16,8 @@ export interface SlotPhoto {
   slot: string
   width: number
   height: number
+  /** False when this browser cannot display the file (e.g. HEIC outside Safari). The backend still checks it. */
+  preview: boolean
 }
 
 export interface ReviewDraft {

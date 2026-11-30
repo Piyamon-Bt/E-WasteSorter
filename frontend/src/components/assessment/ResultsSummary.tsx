@@ -16,6 +16,9 @@ import { useAssessment } from '../../state/AssessmentContext'
 import { useNavigation } from '../../state/Navigation'
 import type { ActionOption, ProviderIssue, Ranking } from '../../types/api'
 import { Button } from '../ui/Button'
+import { toneClasses, type Tone } from '../../lib/tones'
+import { StatusPill } from '../ui/StatusPill'
+import { ResultsGlance } from './ResultsGlance'
 import { Notice } from '../ui/Notice'
 
 function Heading({ children }: { children: string }) {
@@ -48,21 +51,37 @@ function Progress({ label, done }: { label: string; done: boolean }) {
   )
 }
 
-const financialStatusLabels = {
-  complete: 'Evidence complete',
-  conditional: 'Conditional estimate',
-  insufficient: 'Insufficient price data',
-} as const
+const financialStatus: Record<ActionOption['financial_status'], { label: string; tone: Tone }> = {
+  complete: { label: 'Evidence complete', tone: 'good' },
+  conditional: { label: 'Conditional estimate', tone: 'warn' },
+  insufficient: { label: 'Insufficient price data', tone: 'neutral' },
+}
 
-function OptionCard({ option }: { option: ActionOption }) {
+const kindTone: Record<string, Tone> = {
+  suspected_safety_risk: 'bad',
+  physical_damage: 'bad',
+  cosmetic_wear: 'warn',
+  unassessable: 'neutral',
+}
+
+const checkTone = (status: string): Tone =>
+  status === 'pass' ? 'good' : status === 'fail' ? 'bad' : status === 'blocked_by_safety' ? 'bad' : 'warn'
+
+function OptionCard({ option, badges }: { option: ActionOption; badges: string[] }) {
   const isSale = option.action === 'resell_as_is' || option.action === 'repair_then_resell'
+  const status = financialStatus[option.financial_status]
   return (
-    <li className="rounded-lg border border-line p-5 print-break-avoid">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h4 className="text-[17px] font-medium text-ink">{option.title}</h4>
-        <span className="rounded-full border border-line px-2.5 py-0.5 text-[12px] text-muted">
-          {financialStatusLabels[option.financial_status]}
-        </span>
+    <li className={`rounded-lg border border-l-4 border-line p-5 print-break-avoid ${toneClasses[status.tone].border}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-[17px] font-semibold text-ink">{option.title}</h4>
+        <div className="flex flex-wrap gap-1.5">
+          {badges.map((b) => (
+            <span key={b} className="rounded-full bg-ink px-2.5 py-0.5 text-[12px] font-medium text-white">
+              {b}
+            </span>
+          ))}
+          <StatusPill tone={status.tone}>{status.label}</StatusPill>
+        </div>
       </div>
       <p className="mt-1 text-[15px] text-ink">{option.summary}</p>
       {option.sale_channels.length > 0 && (
@@ -99,12 +118,12 @@ function OptionCard({ option }: { option: ActionOption }) {
         {isSale ? (
           <>
             <dt className="text-muted">Net proceeds</dt>
-            <dd className="font-medium text-ink">{formatMoney(option.net_proceeds)}</dd>
+            <dd className="text-[16px] font-semibold text-ink">{formatMoney(option.net_proceeds)}</dd>
           </>
         ) : option.action !== 'recycle' ? (
           <>
             <dt className="text-muted">Avoided cost (not cash)</dt>
-            <dd className="font-medium text-ink">{formatMoney(option.avoided_cost)}</dd>
+            <dd className="text-[16px] font-semibold text-ink">{formatMoney(option.avoided_cost)}</dd>
           </>
         ) : null}
       </dl>
@@ -134,9 +153,18 @@ function RankingList({ title, ranking }: { title: string; ranking: Ranking }) {
     <div className="min-w-0">
       <h4 className="text-[17px] font-medium text-ink">{title}</h4>
       {ranking.order.length ? (
-        <ol className="mt-2 list-decimal space-y-1 pl-5 text-[15px] text-ink">
-          {ranking.order.map((a) => (
-            <li key={a}>{actionLabels[a]}</li>
+        <ol className="mt-2 space-y-1.5 text-[15px] text-ink">
+          {ranking.order.map((a, i) => (
+            <li key={a} className="flex items-center gap-2">
+              <span
+                className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-medium tabular-nums ${
+                  i === 0 ? 'bg-accent text-white' : 'bg-faint text-muted'
+                }`}
+              >
+                {i + 1}
+              </span>
+              <span className={i === 0 ? 'font-semibold' : ''}>{actionLabels[a]}</span>
+            </li>
           ))}
         </ol>
       ) : (
@@ -217,6 +245,8 @@ export function ResultsSummary() {
         </p>
       )}
 
+      {recommendation && <ResultsGlance />}
+
       {/* 1. Physical findings first */}
       <section className="space-y-4" aria-label="Physical findings">
         <Heading>Physical findings</Heading>
@@ -228,7 +258,10 @@ export function ResultsSummary() {
             const response = reviews[o.id]?.response
             return (
               <li key={o.id} className={`text-[15px] ${isWithdrawn(history) ? 'text-muted line-through' : 'text-ink'}`}>
-                <span className="font-medium">{kindLabels[shown.kind]}:</span> {shown.part} — {shown.description}{' '}
+                <StatusPill tone={isWithdrawn(history) ? 'neutral' : hasOpenRisk(o, history) ? 'bad' : kindTone[shown.kind]}>
+                  {kindLabels[shown.kind]}
+                </StatusPill>{' '}
+                <span className="font-medium">{shown.part}</span> — {shown.description}{' '}
                 <span className="text-[13px] text-muted">
                   ({shown.views.map((v) => viewLabel(state.deviceType, v)).join(', ') || 'no photo'}; uncertainty {shown.uncertainty}
                   {response ? `; you: ${response}` : ''}
@@ -250,7 +283,9 @@ export function ResultsSummary() {
               {functional.data.outcomes.map((o) => (
                 <li key={o.check_id} className="contents">
                   <span className="text-muted">{o.label}</span>
-                  <span className="text-ink">{checkStatusLabels[o.status]}</span>
+                  <span>
+                    <StatusPill tone={checkTone(o.status)}>{checkStatusLabels[o.status]}</StatusPill>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -294,7 +329,7 @@ export function ResultsSummary() {
             ))}
             {prices.records.length > 0 && (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-[14px]">
+                <table className="w-full min-w-[640px] text-left text-[14px] [overflow-wrap:anywhere]">
                   <thead className="text-muted">
                     <tr>
                       <th className="py-2 pr-3 font-normal">Type</th>
@@ -420,7 +455,14 @@ export function ResultsSummary() {
             </ul>
             <ul className="space-y-4">
               {recommendation.options.map((o) => (
-                <OptionCard key={o.action} option={o} />
+                <OptionCard
+                  key={o.action}
+                  option={o}
+                  badges={[
+                    ...(o.action === recommendation.financial_ranking.order[0] ? ['Best for money'] : []),
+                    ...(o.action === recommendation.resource_ranking.order[0] ? ['Longest device life'] : []),
+                  ]}
+                />
               ))}
             </ul>
             <div className="grid gap-8 sm:grid-cols-2">

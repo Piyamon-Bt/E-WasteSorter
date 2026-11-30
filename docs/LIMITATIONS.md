@@ -25,6 +25,8 @@
 
 ## Known technical gaps
 
+- HEIC photos: most browsers other than Safari cannot display them, so the frontend asks the backend (`POST /api/photos/preview`) for a small JPEG preview. The original file is still what gets analyzed. If the backend is unavailable, the upload shows the file name instead of a preview. Multi-image HEIC files use the primary image only.
+
 - The frontend mirrors the backend's risk-history rules (`frontend/src/lib/observations.ts`) only for highlighting. The backend remains the authority for blocking checks.
 - Re-checks run one at a time per observation. A response that arrives after a newer request was sent for the same observation is ignored.
 

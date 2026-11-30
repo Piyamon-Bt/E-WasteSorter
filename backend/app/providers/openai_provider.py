@@ -10,6 +10,7 @@ treated as untrusted evidence in every prompt.
 
 import base64
 import json
+import re
 from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Literal
@@ -131,6 +132,9 @@ class _LLMPriceRecord(BaseModel):
     limitations: str = ""
 
 
+TEXT_FIELDS = ("item", "matching_conditions", "limitations", "source_title")
+
+
 class _LLMPrices(BaseModel):
     records: list[_LLMPriceRecord] = []
     notes: list[str] = []
@@ -147,6 +151,20 @@ def image_part(data: bytes, mime: str = "image/jpeg") -> dict:
 def normalize_url(url: str) -> str:
     parts = urlsplit(url.strip())
     return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path.rstrip("/"), parts.query, ""))
+
+
+_CITATION = re.compile(r"\s*\(\[[^\]]*\]\(https?://[^)\s]*\)\)")
+_MD_LINK = re.compile(r"\[([^\]]*)\]\(https?://[^)\s]*\)")
+_BARE_URL = re.compile(r"\s*\(?https?://[^\s)]+\)?")
+
+
+def strip_citations(text: str) -> str:
+    """Removes inline Markdown citations and URLs the model sometimes adds to free text.
+    The source is already shown as its own link, and long URLs break the price table layout."""
+    text = _CITATION.sub("", text)
+    text = _MD_LINK.sub(r"\1", text)
+    text = _BARE_URL.sub("", text)
+    return re.sub(r"\s+([.,;:])", r"\1", re.sub(r"\s{2,}", " ", text)).strip()
 
 
 def extract_json(text: str) -> dict:
@@ -395,14 +413,19 @@ class OpenAIProvider:
             try:
                 accepted.append(
                     PriceRecord(
-                        **{**r.model_dump(), "currency": r.currency.upper(), "market": r.market.upper()},
+                        **{
+                            **r.model_dump(),
+                            **{f: strip_citations(getattr(r, f)) for f in TEXT_FIELDS},
+                            "currency": r.currency.upper(),
+                            "market": r.market.upper(),
+                        },
                         retrieved_at=now,
                         simulated=False,
                     )
                 )
             except ValidationError:
                 dropped += 1
-        return accepted, parsed.notes, dropped
+        return accepted, [strip_citations(n) for n in parsed.notes], dropped
 
 
 def create() -> OpenAIProvider:

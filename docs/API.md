@@ -23,6 +23,10 @@ curl -s http://localhost:8000/api/health
 
 Project budget summary from the ledger (estimates).
 
+## POST /api/photos/preview
+
+`multipart/form-data` with one `file`. Returns a JPEG preview (longest side ≤ 800 px, `Cache-Control: no-store`) for formats the browser cannot display, mainly HEIC. Processing is local only: no provider call, no budget use, nothing stored. Returns 422 for unreadable or oversized files.
+
 ## POST /api/assessments/physical
 
 `multipart/form-data`: `device_type` (`laptop`|`mobile`), repeated `views` + `files` pairs in the same order. Required views:

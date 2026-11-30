@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     google_maps_api_key: str = ""
 
     # Network
+    # Comma-separated list of browser origins allowed by CORS (the frontend dev server).
     frontend_origin: str = "http://localhost:5288"
     request_timeout_seconds: float = 90.0
     max_retries: int = 1  # extra attempts after the first; each attempt is budgeted
@@ -59,6 +60,10 @@ class Settings(BaseSettings):
     @classmethod
     def _relative_to_backend(cls, value: Path) -> Path:
         return value if value.is_absolute() else BACKEND_DIR / value
+
+    @property
+    def frontend_origins(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.frontend_origin.split(",") if o.strip()]
 
     @property
     def is_mock(self) -> bool:

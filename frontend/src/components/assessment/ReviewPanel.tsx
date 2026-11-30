@@ -10,6 +10,7 @@ import { useNavigation } from '../../state/Navigation'
 import { selectUnreviewed } from '../../state/selectors'
 import type { Observation, UserResponse } from '../../types/api'
 import { Button } from '../ui/Button'
+import { PhotoThumb } from '../ui/PhotoThumb'
 import { ChoiceGroup } from '../ui/ChoiceGroup'
 import { FilePickButton } from '../ui/FilePickButton'
 import { Notice } from '../ui/Notice'
@@ -70,7 +71,7 @@ function ObservationCard({ observation }: { observation: Observation }) {
       {photos.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
           {photos.map((p) => (
-            <img key={p.id} src={p.url} alt={`Supporting photo: ${viewLabel(state.deviceType, p.slot)}`} className="h-24 rounded-md border border-line object-cover" />
+            <PhotoThumb key={p.id} photo={p} alt={`Supporting photo: ${viewLabel(state.deviceType, p.slot)}`} className="h-24 w-32 rounded-md border border-line object-cover" />
           ))}
         </div>
       )}
@@ -105,7 +106,7 @@ function ObservationCard({ observation }: { observation: Observation }) {
                 <ul className="flex flex-wrap gap-2">
                   {review.extraPhotos.map((p, i) => (
                     <li key={p.id} className="w-24">
-                      <img src={p.url} alt={`New photo ${i + 1}`} className="aspect-square w-full rounded-md border border-line object-cover" />
+                      <PhotoThumb photo={p} alt={`New photo ${i + 1}`} className="aspect-square w-full rounded-md border border-line object-cover" />
                       <Button variant="quiet" className="-ml-3" onClick={() => actions.removeExtraPhoto(observation.id, p.id)}>
                         Remove
                       </Button>

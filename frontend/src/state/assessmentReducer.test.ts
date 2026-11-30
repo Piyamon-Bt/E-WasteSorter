@@ -5,7 +5,7 @@ import type { SlotPhoto } from '../types/assessment'
 import { assessmentReducer, createInitialState, type AssessmentState } from './assessmentReducer'
 import { selectCompleted, selectMissingSlots, selectReviews, selectSnapshot, selectUnreviewed } from './selectors'
 
-const photo = (slot: string): SlotPhoto => ({ id: `p-${slot}`, file: {} as File, url: `blob:${slot}`, slot, width: 800, height: 600 })
+const photo = (slot: string): SlotPhoto => ({ id: `p-${slot}`, file: {} as File, url: `blob:${slot}`, slot, width: 800, height: 600, preview: true })
 
 const physical: PhysicalAssessment = {
   source: 'simulated',

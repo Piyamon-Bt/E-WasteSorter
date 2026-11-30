@@ -1,4 +1,4 @@
-from fastapi import APIRouter, File, Form, Header, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, Header, HTTPException, Response, UploadFile
 from pydantic import TypeAdapter, ValidationError
 
 from ..config import Settings, get_settings
@@ -41,6 +41,20 @@ async def _read(files: list[UploadFile], views: list[str], settings: Settings) -
 def _provider_http_error(exc: ProviderError, step: str) -> HTTPException:
     status = {"not_configured": 503, "budget_limit": 429, "quota": 429, "timeout": 504}.get(exc.code, 502)
     return HTTPException(status, {"message": exc.message, "issue": exc.to_issue(step).model_dump()})
+
+
+@router.post("/photos/preview", response_class=Response)
+async def photo_preview(file: UploadFile = File(...)):
+    """Converts one photo (e.g. HEIC) into a small JPEG so any browser can show it.
+
+    Local processing only: no provider call, no budget use, nothing stored.
+    """
+    settings = get_settings()
+    images = await _read([file], ["preview"], settings)
+    preview = image_assessment.make_preview(images[0].data)
+    if preview is None:
+        raise HTTPException(422, {"message": "The file could not be read as an image."})
+    return Response(preview, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
 @router.post("/assessments/physical", response_model=PhysicalAssessment)

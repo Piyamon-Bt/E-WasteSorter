@@ -15,6 +15,8 @@ export interface SectionConfig {
   mediaSide: 'left' | 'right'
   /** Give the media half the row and let it extend into the outer margin (for wide scenes). */
   mediaWide?: boolean
+  /** No side media: content uses the full row (dense pages such as Results). */
+  fullWidth?: boolean
 }
 
 export const sections: SectionConfig[] = [
@@ -81,6 +83,7 @@ export const sections: SectionConfig[] = [
     intro:
       'Physical findings first, then functional results, local prices and services, and two separate rankings: financial value and resource use.',
     mediaSide: 'right',
+    fullWidth: true,
   },
 ]
 

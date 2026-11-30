@@ -52,3 +52,8 @@ def test_backend_stores_no_assessment_state(client):
     paths = set(app.openapi()["paths"])
     assert "/api/assessments/physical" in paths
     assert not any("history" in p or p.endswith("/assessments") for p in paths)
+
+
+def test_frontend_origin_accepts_a_comma_separated_list(configure):
+    settings = configure(frontend_origin="http://localhost:5288, http://localhost:5173/")
+    assert settings.frontend_origins == ["http://localhost:5288", "http://localhost:5173"]
