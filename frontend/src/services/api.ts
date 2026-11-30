@@ -2,20 +2,27 @@
 
 import type {
   AssessmentSnapshot,
+  CheckFollowUpResult,
   CheckResponse,
   ConfirmedIdentity,
   DeviceType,
   FollowUpResult,
   FunctionalEvaluation,
+  FollowUpAnswer,
   FunctionalPlan,
+  Grade,
+  GradeResponse,
   Health,
   ImageQualityIssue,
   Observation,
   ObservationReview,
+  PhotoCheck,
   PhysicalAssessment,
+  PriceIssue,
   PriceResearch,
   RecommendationResult,
   ServicesResult,
+  Standards,
   UserResponse,
 } from '../types/api'
 import type { SlotPhoto } from '../types/assessment'
@@ -95,6 +102,17 @@ export const api = {
     return res.blob()
   },
 
+  standards: () => request<Standards>('/api/standards', { method: 'GET' }),
+
+  /** Checks one photo as soon as it is added (sharpness, framing). Local models only; free. */
+  async checkPhoto(file: File, view: string, deviceType: DeviceType | null): Promise<PhotoCheck> {
+    const form = new FormData()
+    form.append('file', file, file.name)
+    form.append('view', view)
+    if (deviceType) form.append('device_type', deviceType)
+    return request<PhotoCheck>('/api/photos/check', { method: 'POST', body: form })
+  },
+
   assessPhysical(deviceType: DeviceType, photos: SlotPhoto[], ctx: RequestContext) {
     const form = new FormData()
     form.append('device_type', deviceType)
@@ -146,6 +164,21 @@ export const api = {
       json({ device_type: deviceType, observations, reviews, responses }),
     ),
 
+  checkFollowUp: (
+    body: {
+      device_type: DeviceType
+      identity_label: string | null
+      observations: Observation[]
+      reviews: ObservationReview[]
+      responses: CheckResponse[]
+      rounds: FollowUpAnswer[][]
+    },
+    ctx: RequestContext,
+  ) => request<CheckFollowUpResult>('/api/checks/follow-up', json(body), ctx),
+
+  grade: (body: Pick<AssessmentSnapshot, 'device_type' | 'physical' | 'reviews' | 'functional'>) =>
+    request<GradeResponse>('/api/grade', json(body)),
+
   prices: (
     body: {
       device_type: DeviceType
@@ -156,6 +189,9 @@ export const api = {
       damaged_parts: string[]
       failed_checks: string[]
       accessory_ruled_out: boolean
+      grade: Grade | null
+      issues: PriceIssue[]
+      measurements: Record<string, number>
     },
     ctx: RequestContext,
   ) => request<PriceResearch>('/api/market/prices', json(body), ctx),

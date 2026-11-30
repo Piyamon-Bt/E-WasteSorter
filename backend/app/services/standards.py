@@ -1,0 +1,261 @@
+"""Shared severity standard (0–4) used by the AI, the user and the price rules.
+
+The same anchor texts are sent to the AI, shown to the user (GET /api/standards) and used to
+explain grades, so a "2" means the same thing to everyone. Everything here is plain data and rules.
+"""
+
+from ..schemas.standards import (
+    CheckLevelScale,
+    GradeResult,
+    Measure,
+    MeasureBand,
+    PartScale,
+    StandardsResponse,
+)
+
+LEVEL_NAMES = ["None", "Minor", "Moderate", "Major", "Severe"]
+
+# ---- Physical damage: one 0–4 scale per part category ----
+
+PART_SCALES: list[PartScale] = [
+    PartScale(id="screen", label="Screen / display glass", core=True, anchors=[
+        "No marks on the screen.",
+        "Light scratches visible only at an angle; nothing in the viewing area when the screen is on.",
+        "Deep scratches or a small chip/crack at the edge, outside the main viewing area.",
+        "Cracks across the viewing area, but the screen is still readable.",
+        "Shattered glass, missing pieces, or the image is hard to read (lines, black areas, leaking).",
+    ]),
+    PartScale(id="back", label="Back panel", anchors=[
+        "No marks.",
+        "Light scuffs or fine scratches.",
+        "Deep scratches, small dents, or a small crack in a corner.",
+        "Crack across the panel or a large dent.",
+        "Shattered or missing pieces, or the panel is lifting.",
+    ]),
+    PartScale(id="frame", label="Frame, edges and corners", anchors=[
+        "No marks.",
+        "Small scuffs or paint wear on edges.",
+        "Visible dents or chips on one or two corners.",
+        "Bent frame or several deep dents.",
+        "Frame visibly deformed or split; the body no longer closes evenly.",
+    ]),
+    PartScale(id="camera_lens", label="Camera lens and cover", core=True, anchors=[
+        "Lens covers clean and intact.",
+        "Fine marks on a lens cover that do not reach the centre.",
+        "Scratch or chip near the centre of a lens cover.",
+        "Cracked lens cover.",
+        "Lens cover missing or broken through.",
+    ]),
+    PartScale(id="ports_buttons", label="Ports and buttons", anchors=[
+        "Ports and buttons look intact.",
+        "Light wear or dirt around a port or button.",
+        "Visibly worn, loose-looking or slightly bent port or button.",
+        "Damaged or blocked port, or a sunken/missing-looking button.",
+        "Port broken open or button missing.",
+    ]),
+    PartScale(id="keyboard", label="Keyboard and touchpad", core=True, anchors=[
+        "No visible wear.",
+        "Shiny or slightly worn keycaps.",
+        "Worn-off key labels or a scratched touchpad.",
+        "Missing, lifted or cracked keycaps, or a cracked touchpad surface.",
+        "Several keys missing or the keyboard deck is broken.",
+    ]),
+    PartScale(id="hinge", label="Hinge", core=True, anchors=[
+        "Hinge area intact.",
+        "Light wear on the hinge cover.",
+        "Visible gap or crack in the hinge cover.",
+        "Hinge cover broken, or the lid looks misaligned.",
+        "Hinge broken; the lid is detached or cannot be held up.",
+    ]),
+    PartScale(id="lid_body", label="Lid, base and body", anchors=[
+        "No marks.",
+        "Light scuffs or fine scratches.",
+        "Dents, deep scratches or a small crack.",
+        "Large crack, deformation or a corner broken off.",
+        "Body split open or parts missing.",
+    ]),
+    PartScale(id="other", label="Other", anchors=[
+        "No visible issue.",
+        "Cosmetic only, barely noticeable.",
+        "Clearly visible damage that does not look like it affects use.",
+        "Damage that probably affects use.",
+        "Part broken or missing.",
+    ]),
+]
+PART_IDS = [p.id for p in PART_SCALES]
+
+# ---- Functional checks: one 0–4 scale per check, plus optional standard measurements ----
+
+BATTERY_HOW_TO = {
+    "iPhone": "Settings → Battery → Battery Health & Charging → Maximum Capacity.",
+    "Android": "Settings → Battery (or Device care → Battery). Many phones do not show health; leave it empty if yours does not.",
+    "Samsung": "Samsung Members app → Support → Phone diagnostics → Battery status.",
+    "MacBook": "Hold Option, click the Apple menu → System Information → Power → Health Information (Condition and Cycle Count). "
+               "Maximum Capacity is in System Settings → Battery → Battery Health.",
+    "Windows": "Open Command Prompt, run `powercfg /batteryreport`, open the battery-report.html it creates, and divide "
+               "FULL CHARGE CAPACITY by DESIGN CAPACITY.",
+}
+CYCLE_HOW_TO = {
+    "MacBook": "Hold Option, click the Apple menu → System Information → Power → Cycle Count.",
+    "Windows": "Run `powercfg /batteryreport` in Command Prompt; the report shows CYCLE COUNT (not all laptops report it).",
+}
+DEAD_PIXEL_HOW_TO = {
+    "Any device": "Open a full-screen pure white image, then a pure black one, and count dots that stay black, white or coloured.",
+}
+DEAD_KEY_HOW_TO = {
+    "Any device": "Open a text editor and press every key once. Count keys that do not type or need extra force.",
+}
+
+BATTERY_HEALTH = Measure(
+    id="battery_health_pct", label="Battery maximum capacity", unit="%", higher_is_better=True, how_to=BATTERY_HOW_TO,
+    # Apple treats below 80% as a battery that needs service; shops use similar cut-offs.
+    bands=[MeasureBand(at_least=85, level=0), MeasureBand(at_least=80, level=1), MeasureBand(at_least=70, level=2),
+           MeasureBand(at_least=60, level=3), MeasureBand(at_least=0, level=4)],
+)
+CYCLE_COUNT = Measure(
+    id="cycle_count", label="Battery cycle count", unit="cycles", higher_is_better=False, how_to=CYCLE_HOW_TO,
+    bands=[MeasureBand(at_most=300, level=0), MeasureBand(at_most=600, level=1), MeasureBand(at_most=1000, level=2),
+           MeasureBand(at_most=1500, level=3), MeasureBand(at_most=1e9, level=4)],
+)
+DEAD_PIXELS = Measure(
+    id="dead_pixels", label="Dead or stuck pixels", unit="dots", higher_is_better=False, how_to=DEAD_PIXEL_HOW_TO,
+    bands=[MeasureBand(at_most=0, level=0), MeasureBand(at_most=2, level=1), MeasureBand(at_most=5, level=2),
+           MeasureBand(at_most=20, level=3), MeasureBand(at_most=1e9, level=4)],
+)
+DEAD_KEYS = Measure(
+    id="dead_keys", label="Keys that do not work", unit="keys", higher_is_better=False, how_to=DEAD_KEY_HOW_TO,
+    bands=[MeasureBand(at_most=0, level=0), MeasureBand(at_most=1, level=2), MeasureBand(at_most=3, level=3),
+           MeasureBand(at_most=1e9, level=4)],
+)
+MEASURES = {m.id: m for m in (BATTERY_HEALTH, CYCLE_COUNT, DEAD_PIXELS, DEAD_KEYS)}
+
+CHECK_SCALES: list[CheckLevelScale] = [
+    CheckLevelScale(check_id="power_on", core=True, anchors=[
+        "Starts normally every time.",
+        "Starts, but slowly or only on the second try.",
+        "Starts only with the charger connected, or restarts by itself sometimes.",
+        "Starts rarely, or shuts down soon after starting.",
+        "Does not start at all.",
+    ]),
+    CheckLevelScale(check_id="charging", core=True, anchors=[
+        "Charges normally.",
+        "Charges, but noticeably slower than expected.",
+        "Charges only at a certain cable angle or with some chargers.",
+        "Charges very rarely or stops charging after a short time.",
+        "Does not charge at all.",
+    ]),
+    CheckLevelScale(check_id="battery", core=True, measures=["battery_health_pct", "cycle_count"], anchors=[
+        "Lasts as expected for its age.",
+        "Lasts a bit shorter than when new.",
+        "Needs charging more than once a day of normal use.",
+        "Drains in a few hours or the percentage jumps.",
+        "Dies immediately without the charger.",
+    ]),
+    CheckLevelScale(check_id="display", core=True, measures=["dead_pixels"], anchors=[
+        "Clear image everywhere.",
+        "A few stuck/dead dots or slight uneven brightness.",
+        "Visible lines, spots or discoloured areas, but everything is readable.",
+        "Large dead areas, heavy flicker or lines that hide content.",
+        "No image.",
+    ]),
+    CheckLevelScale(check_id="touch", core=True, anchors=[
+        "Responds everywhere.",
+        "Occasionally misses a tap.",
+        "One area does not respond reliably.",
+        "Large areas do not respond, or ghost touches happen.",
+        "No touch response.",
+    ]),
+    CheckLevelScale(check_id="keyboard", core=True, measures=["dead_keys"], anchors=[
+        "All keys work.",
+        "A key feels sticky but works.",
+        "One key does not work.",
+        "Two or three keys do not work.",
+        "Many keys or the whole keyboard do not work.",
+    ]),
+    CheckLevelScale(check_id="touchpad", anchors=[
+        "Pointer and clicks work.",
+        "Click feels stiff or occasionally misses.",
+        "Clicking or gestures fail often.",
+        "Pointer jumps or barely responds.",
+        "No response.",
+    ]),
+    CheckLevelScale(check_id="sound", anchors=[
+        "Clear sound.",
+        "Slightly quieter than expected.",
+        "Crackling or distorted at higher volume.",
+        "Very quiet or distorted at any volume.",
+        "No sound.",
+    ]),
+    CheckLevelScale(check_id="microphone_camera", core=True, anchors=[
+        "Picture and sound record clearly with every camera.",
+        "Slight blur or noise in some conditions.",
+        "One camera is blurry or has spots, or the microphone is faint.",
+        "One camera or the microphone does not work.",
+        "No camera or microphone works.",
+    ]),
+    CheckLevelScale(check_id="ports", anchors=[
+        "Every port works.",
+        "A port is loose but works.",
+        "A port works only at a certain angle.",
+        "One port does not work.",
+        "Several ports do not work.",
+    ]),
+]
+CHECK_SCALE = {s.check_id: s for s in CHECK_SCALES}
+
+
+def level_from_measure(measure_id: str, value: float) -> int | None:
+    m = MEASURES.get(measure_id)
+    if m is None:
+        return None
+    for band in m.bands:
+        if band.at_least is not None and value >= band.at_least:
+            return band.level
+        if band.at_most is not None and value <= band.at_most:
+            return band.level
+    return None
+
+
+def part_scale(part_id: str | None) -> PartScale:
+    return next((p for p in PART_SCALES if p.id == part_id), PART_SCALES[-1])
+
+
+def anchor_text(part_id: str | None, level: int | None) -> str:
+    if level is None:
+        return "Not rated."
+    return part_scale(part_id).anchors[level]
+
+
+# ---- Device grade: the most severe issue sets the grade, as most buyback shops do ----
+
+GRADE_MEANING = {
+    "A": "Every issue is at level 1 or below.",
+    "B": "At least one level-2 issue, but the screen and core functions are at level 1 or below.",
+    "C": "A level-3 issue, or a level-2 issue on the screen or a core function.",
+    "D": "A level-4 issue, or the device does not power on.",
+}
+
+
+def grade(items: list[tuple[str, int, bool]], power_failed: bool, provisional_reasons: list[str]) -> GradeResult:
+    """items: (label, level, is_core). Returns the grade with the issue that decided it."""
+    def worst(pred):
+        hits = [(label, lvl) for label, lvl, core in items if pred(lvl, core)]
+        return max(hits, key=lambda h: h[1]) if hits else None
+
+    if power_failed:
+        g, why = "D", ["The device does not power on."]
+    elif hit := worst(lambda lvl, core: lvl >= 4):
+        g, why = "D", [f"{hit[0]} is at level 4 ({LEVEL_NAMES[4]})."]
+    elif hit := worst(lambda lvl, core: lvl >= 3 or (core and lvl >= 2)):
+        g, why = "C", [f"{hit[0]} is at level {hit[1]} ({LEVEL_NAMES[hit[1]]})" + (" on a core part." if hit[1] == 2 else ".")]
+    elif hit := worst(lambda lvl, core: lvl >= 2):
+        g, why = "B", [f"{hit[0]} is at level 2 ({LEVEL_NAMES[2]})."]
+    else:
+        g, why = "A", ["Every recorded issue is at level 1 or below."]
+    return GradeResult(grade=g, meaning=GRADE_MEANING[g], reasons=why, provisional=bool(provisional_reasons),
+                       provisional_reasons=provisional_reasons)
+
+
+def standards() -> StandardsResponse:
+    return StandardsResponse(level_names=LEVEL_NAMES, parts=PART_SCALES, checks=CHECK_SCALES,
+                             measures=list(MEASURES.values()), grades=GRADE_MEANING)

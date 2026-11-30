@@ -1,0 +1,49 @@
+{
+ "source": "synthetic validation set (sanity check, overstates real accuracy)",
+ "n": 489,
+ "classes": [
+  "sharp",
+  "defocus",
+  "motion"
+ ],
+ "confusion_matrix": [
+  [
+   162,
+   1,
+   0
+  ],
+  [
+   0,
+   163,
+   0
+  ],
+  [
+   0,
+   5,
+   158
+  ]
+ ],
+ "accuracy_3class": 0.988,
+ "per_class": {
+  "sharp": {
+   "precision": 1.0,
+   "recall": 0.994,
+   "support": 163
+  },
+  "defocus": {
+   "precision": 0.964,
+   "recall": 1.0,
+   "support": 163
+  },
+  "motion": {
+   "precision": 1.0,
+   "recall": 0.969,
+   "support": 163
+  }
+ },
+ "usable_vs_retake": {
+  "accuracy": 0.998,
+  "blurry_caught": 1.0,
+  "sharp_wrongly_rejected": 0.006
+ }
+}

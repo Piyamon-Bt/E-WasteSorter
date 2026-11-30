@@ -43,6 +43,10 @@ export interface Observation {
   uncertainty: 'low' | 'medium' | 'high'
   uncertainty_reason: string
   risk_type: string | null
+  /** Shared 0–4 scale (GET /api/standards). null when the photos do not allow a rating. */
+  part_category: string
+  severity: number | null
+  severity_reason: string
 }
 
 export interface IdentityCandidate {
@@ -69,6 +73,23 @@ export interface PhysicalAssessment {
   view_check: 'slot_assignment_only'
 }
 
+export interface PhotoQuality {
+  verdict: 'pass' | 'warn' | 'retake'
+  reasons: string[]
+  sharpness: number | null
+  blur_type: 'none' | 'defocus' | 'motion' | null
+  device_found: boolean | null
+  fill_ratio: number | null
+  cut_off: boolean | null
+  covered_ratio: number | null
+  checked_with: string[]
+}
+
+export interface PhotoCheck {
+  quality: PhotoQuality | null
+  issues: ImageQualityIssue[]
+}
+
 export interface ImageQualityIssue {
   view: string
   filename: string
@@ -90,6 +111,8 @@ export interface ObservationReview {
   observation_id: string
   response: UserResponse | null
   note: string
+  /** Level the user chose on the shared 0–4 scale when they disagree with the AI's level. */
+  user_severity?: number | null
   /** Every follow-up result for this observation, oldest first. */
   follow_ups: FollowUpResult[]
 }
@@ -112,11 +135,29 @@ export interface SafetyState {
   guidance: string[]
 }
 
+export interface MeasureBand {
+  at_least: number | null
+  at_most: number | null
+  level: number
+}
+
+/** A number the user reads from the device (battery health…). It sets the check's level. */
+export interface Measure {
+  id: string
+  label: string
+  unit: string
+  higher_is_better: boolean
+  how_to: Record<string, string>
+  bands: MeasureBand[]
+}
+
 export interface CheckDefinition {
   id: string
   label: string
   instructions: string
   depends_on_power: boolean
+  anchors: string[]
+  measures: Measure[]
 }
 
 export interface FunctionalPlan {
@@ -129,11 +170,16 @@ export interface FunctionalPlan {
 /** Charging check only: whether the test used a charger and cable known to work. */
 export type AccessoryCheck = 'known_working' | 'unverified'
 
+export type LevelSource = 'user' | 'measurement' | 'follow_up'
+
 export interface CheckResponse {
   check_id: string
   answer: CheckAnswer | null
   note: string
   accessory_check?: AccessoryCheck | null
+  level?: number | null
+  level_source?: LevelSource | null
+  measurements?: Record<string, number>
 }
 
 export interface CheckOutcome {
@@ -142,6 +188,10 @@ export interface CheckOutcome {
   status: CheckStatus
   note: string
   accessory_check: AccessoryCheck | null
+  level: number | null
+  level_source: LevelSource | null
+  level_note: string
+  measurements: Record<string, number>
 }
 
 export interface FunctionalEvaluation {
@@ -151,6 +201,79 @@ export interface FunctionalEvaluation {
   complete: boolean
   blocked_by_safety: boolean
   disclaimer: string
+}
+
+// ---- AI follow-up questions for Fail / Unsure / Unable checks ----
+
+export interface FollowUpQuestion {
+  id: string
+  check_id: string
+  question: string
+  options: string[]
+  allow_other: boolean
+}
+
+export interface FollowUpAnswer {
+  question_id: string
+  check_id: string
+  question: string
+  answer: string
+}
+
+export interface CheckConclusion {
+  check_id: string
+  suggested_level: number | null
+  likely_causes: string[]
+  explanation: string
+  confidence: 'low' | 'medium' | 'high'
+}
+
+export interface CheckFollowUpResult {
+  round: number
+  questions: FollowUpQuestion[]
+  conclusions: CheckConclusion[]
+  done: boolean
+  source: ResultSource
+  model: string | null
+}
+
+// ---- Shared standards and grade ----
+
+export interface PartScale {
+  id: string
+  label: string
+  core: boolean
+  anchors: string[]
+}
+
+export interface Standards {
+  level_names: string[]
+  parts: PartScale[]
+  checks: { check_id: string; core: boolean; anchors: string[]; measures: string[] }[]
+  measures: Measure[]
+  grades: Record<string, string>
+}
+
+export type Grade = 'A' | 'B' | 'C' | 'D'
+
+export interface GradeResult {
+  grade: Grade
+  meaning: string
+  reasons: string[]
+  provisional: boolean
+  provisional_reasons: string[]
+}
+
+export interface PriceIssue {
+  id: string
+  label: string
+  level: number
+  detail: string
+}
+
+export interface GradeResponse {
+  grade: GradeResult
+  issues: PriceIssue[]
 }
 
 // ---- Identity, prices, services ----
@@ -172,6 +295,7 @@ export type PriceType =
   | 'part_price'
   | 'repair_labor'
   | 'repair_quote'
+  | 'deduction'
 
 export interface PriceRecord {
   price_type: PriceType
@@ -190,6 +314,8 @@ export interface PriceRecord {
   matching_conditions: string
   limitations: string
   simulated: boolean
+  condition_grade: Grade | 'unspecified'
+  applies_to: string | null
 }
 
 /** One repair intervention; `needs` lists every finding it might address (priced once). */
@@ -258,6 +384,7 @@ export interface SaleChannelEstimate {
   range: Money
   records: number
   used_for_calculation: boolean
+  note: string
 }
 
 export interface ActionOption {
@@ -296,6 +423,36 @@ export interface RecommendationResult {
   rankings_differ: string | null
   disclaimers: string[]
   disposal_guidance: string[]
+  grade: GradeResult | null
+  repair_advice: RepairAdvice[]
+}
+
+export type AdviceKind =
+  | 'inspect_first'
+  | 'repair'
+  | 'worth_for_resale'
+  | 'depends_on_option'
+  | 'not_worth_for_resale'
+  | 'optional'
+  | 'not_needed'
+  | 'get_quote'
+
+export interface RepairAdvice {
+  issue_id: string
+  target: string
+  kind: 'safety' | 'function' | 'physical'
+  level: number | null
+  level_text: string
+  priority: 1 | 2 | 3
+  advice: AdviceKind
+  reason: string
+  repair_cost: Money | null
+  repair_options: string[]
+  grade_now: Grade | null
+  grade_after: Grade | null
+  value_now: Money | null
+  value_after: Money | null
+  value_gain: Money | null
 }
 
 export interface AssessmentSnapshot {

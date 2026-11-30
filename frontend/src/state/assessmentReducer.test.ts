@@ -12,8 +12,8 @@ const physical: PhysicalAssessment = {
   model: 'mock-fixture',
   device_type: 'mobile',
   observations: [
-    { id: 'obs-1', kind: 'physical_damage', part: 'Front glass', description: '', views: ['front'], visible_evidence: '', uncertainty: 'medium', uncertainty_reason: '', risk_type: null },
-    { id: 'obs-2', kind: 'unassessable', part: 'Internals', description: '', views: [], visible_evidence: '', uncertainty: 'high', uncertainty_reason: '', risk_type: null },
+    { id: 'obs-1', kind: 'physical_damage', part: 'Front glass', description: '', views: ['front'], visible_evidence: '', uncertainty: 'medium', uncertainty_reason: '', risk_type: null, part_category: 'other', severity: null, severity_reason: '' },
+    { id: 'obs-2', kind: 'unassessable', part: 'Internals', description: '', views: [], visible_evidence: '', uncertainty: 'high', uncertainty_reason: '', risk_type: null, part_category: 'other', severity: null, severity_reason: '' },
   ],
   unassessable_areas: [],
   identity: { evidence_strength: 'strong', candidates: [{ brand: 'Acme', model: 'P1', evidence: 'logo' }], visible_specs: [], notes: '' },
@@ -115,5 +115,63 @@ describe('defaults', () => {
     const s = createInitialState()
     expect(s.deviceType).toBe('laptop')
     expect(selectMissingSlots(s)).toHaveLength(6)
+  })
+})
+
+describe('levels and follow-up questions', () => {
+  const ready = () => {
+    let s = createInitialState()
+    s = assessmentReducer(s, { type: 'checks/answer', checkId: 'battery', answer: 'fail' })
+    return s
+  }
+
+  it('stores a user level and a measurement for a check', () => {
+    let s = assessmentReducer(ready(), { type: 'checks/level', checkId: 'battery', level: 3 })
+    s = assessmentReducer(s, { type: 'checks/measure', checkId: 'battery', measureId: 'battery_health_pct', value: 76 })
+    expect(s.checkAnswers.battery).toMatchObject({ answer: 'fail', level: 3, level_source: 'user', measurements: { battery_health_pct: 76 } })
+    s = assessmentReducer(s, { type: 'checks/measure', checkId: 'battery', measureId: 'battery_health_pct', value: null })
+    expect(s.checkAnswers.battery.measurements).toEqual({})
+  })
+
+  it('turns answered questions into a round and keeps conclusions when a level is applied', () => {
+    let s = ready()
+    s = assessmentReducer(s, { type: 'checkFollowUp/start' })
+    s = assessmentReducer(s, {
+      type: 'checkFollowUp/success',
+      key: s.inputKey,
+      result: { round: 1, questions: [{ id: 'battery-1', check_id: 'battery', question: 'How long?', options: ['Day', 'Hours'], allow_other: true }], conclusions: [], done: false, source: 'simulated', model: null },
+    })
+    s = assessmentReducer(s, { type: 'checkFollowUp/answer', questionId: 'battery-1', answer: 'Hours' })
+    s = assessmentReducer(s, {
+      type: 'checkFollowUp/success',
+      key: s.inputKey,
+      result: { round: 2, questions: [], conclusions: [{ check_id: 'battery', suggested_level: 3, likely_causes: [], explanation: '', confidence: 'medium' }], done: true, source: 'simulated', model: null },
+    })
+    expect(s.checkFollowUp.rounds).toEqual([[{ question_id: 'battery-1', check_id: 'battery', question: 'How long?', answer: 'Hours' }]])
+    s = assessmentReducer(s, { type: 'checks/applyConclusion', checkId: 'battery', level: 3 })
+    expect(s.checkAnswers.battery).toMatchObject({ answer: 'fail', level: 3, level_source: 'follow_up' })
+    expect(s.checkFollowUp.conclusions).toHaveLength(1)
+    s = assessmentReducer(s, { type: 'checks/applyConclusion', checkId: 'battery', level: 1 })
+    expect(s.checkAnswers.battery).toMatchObject({ answer: 'pass', level: 1 })
+  })
+
+  it('a new answer clears follow-up questions and a pass clears the level', () => {
+    let s = assessmentReducer(ready(), { type: 'checks/level', checkId: 'battery', level: 2 })
+    s = assessmentReducer(s, { type: 'checkFollowUp/answer', questionId: 'q', answer: 'a' })
+    s = assessmentReducer(s, { type: 'checks/answer', checkId: 'battery', answer: 'pass' })
+    expect(s.checkAnswers.battery.level).toBeNull()
+    expect(s.checkFollowUp.answers).toEqual({})
+  })
+
+  it('ignores a stale follow-up response', () => {
+    let s = ready()
+    const key = s.inputKey
+    s = assessmentReducer(s, { type: 'checks/answer', checkId: 'sound', answer: 'unsure' })
+    s = assessmentReducer(s, {
+      type: 'checkFollowUp/success',
+      key,
+      result: { round: 1, questions: [], conclusions: [], done: true, source: 'simulated', model: null },
+    })
+    expect(s.checkFollowUp.status).toBe('idle')
   })
 })

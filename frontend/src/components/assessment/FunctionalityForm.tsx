@@ -1,11 +1,15 @@
 import { AlertTriangle, Loader2 } from 'lucide-react'
-import { answerLabels, checkStatusLabels } from '../../content/labels'
+import { answerLabels, checkStatusLabels, levelNames, levelTone } from '../../content/labels'
 import { useAssessment } from '../../state/AssessmentContext'
 import { useNavigation } from '../../state/Navigation'
 import type { AccessoryCheck, CheckAnswer } from '../../types/api'
 import { Button } from '../ui/Button'
 import { ChoiceGroup } from '../ui/ChoiceGroup'
+import { LevelPicker } from '../ui/LevelPicker'
 import { Notice } from '../ui/Notice'
+import { StatusPill } from '../ui/StatusPill'
+import { CheckFollowUpPanel } from './CheckFollowUpPanel'
+import { MeasureInput } from './MeasureInput'
 
 const accessoryOptions: { value: AccessoryCheck; label: string }[] = [
   { value: 'known_working', label: 'One I know works' },
@@ -106,6 +110,30 @@ export function FunctionalityForm() {
                     options={answerOptions}
                     onChange={(a) => actions.answerCheck(c.id, a)}
                   />
+                  {answer?.answer === 'fail' && c.anchors.length === 5 && (
+                    <div className="mt-4">
+                      <LevelPicker
+                        legend={`How bad is it? (${c.label})`}
+                        hint="Pick the description that fits best. The same scale is used for the price and repair advice."
+                        anchors={c.anchors}
+                        levels={[1, 2, 3, 4]}
+                        value={answer.level ?? null}
+                        onChange={(level) => actions.setCheckLevel(c.id, level)}
+                      />
+                    </div>
+                  )}
+                  {c.measures.length > 0 && (
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                      {c.measures.map((m) => (
+                        <MeasureInput
+                          key={m.id}
+                          measure={m}
+                          value={answer?.measurements?.[m.id]}
+                          onChange={(v) => actions.setMeasurement(c.id, m.id, v)}
+                        />
+                      ))}
+                    </div>
+                  )}
                   {(answer?.answer === 'fail' || answer?.answer === 'unsure') && (
                     <label className="mt-3 block text-[14px] text-muted">
                       Describe what happened (optional)
@@ -136,6 +164,8 @@ export function FunctionalityForm() {
         })}
       </div>
 
+      {!powerFailed && <CheckFollowUpPanel checks={checks} />}
+
       <div className="space-y-3">
         <Button onClick={actions.submitChecks} disabled={functional.status === 'processing'}>
           {functional.status === 'complete' ? 'Update results' : 'Save check results'}
@@ -155,7 +185,15 @@ export function FunctionalityForm() {
             {functional.data.outcomes.map((o) => (
               <li key={o.check_id} className="contents">
                 <span className="text-muted">{o.label}</span>
-                <span className="text-ink">{checkStatusLabels[o.status]}</span>
+                <span className="flex flex-wrap items-center gap-2 text-ink">
+                  {checkStatusLabels[o.status]}
+                  {o.level !== null && o.status !== 'pass' && (
+                    <StatusPill tone={levelTone(o.level)}>
+                      Level {o.level} · {levelNames[o.level]}
+                    </StatusPill>
+                  )}
+                  {o.level_note && <span className="text-[14px] text-muted">{o.level_note}</span>}
+                </span>
               </li>
             ))}
           </ul>

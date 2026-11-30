@@ -1,0 +1,50 @@
+{
+ "classes": [
+  "sharp",
+  "defocus",
+  "motion"
+ ],
+ "epochs": [
+  {
+   "epoch": 1,
+   "train_loss": 0.4048353752611093,
+   "val_acc_synthetic": 0.7525562372188139
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.20022114975605446,
+   "val_acc_synthetic": 0.8486707566462167
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.14475477355730954,
+   "val_acc_synthetic": 0.918200408997955
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.09985809356714628,
+   "val_acc_synthetic": 0.9366053169734151
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.06255696200250839,
+   "val_acc_synthetic": 0.950920245398773
+  },
+  {
+   "epoch": 6,
+   "train_loss": 0.05557225961970863,
+   "val_acc_synthetic": 0.9488752556237219
+  },
+  {
+   "epoch": 7,
+   "train_loss": 0.032503013045471124,
+   "val_acc_synthetic": 0.9529652351738241
+  },
+  {
+   "epoch": 8,
+   "train_loss": 0.03261205866088315,
+   "val_acc_synthetic": 0.9550102249488752
+  }
+ ],
+ "best_val_acc_synthetic": 0.9550102249488752
+}

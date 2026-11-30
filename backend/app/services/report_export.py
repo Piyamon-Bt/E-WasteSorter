@@ -20,6 +20,7 @@ PRICE_TYPE_LABELS = {
     "part_price": "Part price",
     "repair_labor": "Repair labor",
     "repair_quote": "Repair quote (part + labor)",
+    "deduction": "Shop deduction for a defect",
 }
 
 
@@ -65,6 +66,10 @@ def build_report(snap: AssessmentSnapshot, rec: RecommendationResult | None) -> 
         add(f"- Observation: {o.description}")
         add(f"- Evidence: {o.visible_evidence} (photos: {', '.join(o.views) or 'none'})")
         add(f"- Uncertainty: {o.uncertainty} — {o.uncertainty_reason}")
+        if o.kind in ("cosmetic_wear", "physical_damage"):
+            ai = f"level {o.severity}" if o.severity is not None else "not rated"
+            add(f"- Severity (0–4): AI {ai}" + (f" — {o.severity_reason}" if o.severity_reason else "")
+                + (f"; you chose level {review.user_severity}" if review and review.user_severity is not None else ""))
         add(f"- Your review: {review.response if review and review.response else 'not reviewed'}"
             + (f" — “{_cell(review.note)}”" if review and review.note else ""))
         for n, f in enumerate(review.follow_ups if review else [], start=1):
@@ -89,10 +94,12 @@ def build_report(snap: AssessmentSnapshot, rec: RecommendationResult | None) -> 
     add("## 2. Functional checks (user-reported)")
     add("")
     if snap.functional:
-        add("| Check | Result | Note |")
-        add("|---|---|---|")
+        add("| Check | Result | Level (0–4) | Note |")
+        add("|---|---|---|---|")
         for o in snap.functional.outcomes:
-            add(f"| {o.label} | {o.status.replace('_', ' ')} | {_cell(o.note)} |")
+            level = "—" if o.level is None else f"{o.level} ({o.level_source or 'user'})"
+            note = "; ".join(x for x in (o.level_note, o.note) if x)
+            add(f"| {o.label} | {o.status.replace('_', ' ')} | {level} | {_cell(note)} |")
         add("")
         for c in snap.functional.conditional_findings + snap.functional.clarifications:
             add(f"- {c}")
@@ -132,13 +139,13 @@ def build_report(snap: AssessmentSnapshot, rec: RecommendationResult | None) -> 
             add(f"- {n}")
         if p.records:
             add("")
-            add("| Type | Item | Price | State / part | Match | Source | Retrieved | Limitations |")
+            add("| Type | Item | Price | State / grade / part | Match | Source | Retrieved | Limitations |")
             add("|---|---|---|---|---|---|---|---|")
             for r in p.records:
                 tag = " (SIMULATED)" if r.simulated else ""
                 add(
                     f"| {PRICE_TYPE_LABELS[r.price_type]} | {_cell(r.item)} | {r.currency} {r.amount_min:,.0f}–{r.amount_max:,.0f} "
-                    f"({r.market}) | {r.device_state} / {r.part_quality} | {r.match_level}: {_cell(r.matching_conditions)} "
+                    f"({r.market}) | {r.device_state} / {r.condition_grade} / {r.part_quality}{f' (for {r.applies_to})' if r.applies_to else ''} | {r.match_level}: {_cell(r.matching_conditions)} "
                     f"| [{_cell(r.source_title) or 'source'}{tag}]({r.source_url}) | {r.retrieved_at:%Y-%m-%d} | {_cell(r.limitations)} |"
                 )
         insufficient = [PRICE_TYPE_LABELS[c.price_type] for c in p.channels if c.status == "insufficient_data"]
@@ -179,6 +186,20 @@ def build_report(snap: AssessmentSnapshot, rec: RecommendationResult | None) -> 
     if rec is None:
         add("Not generated.")
     else:
+        if rec.grade:
+            g = rec.grade
+            add(f"**Device grade: {g.grade}**{' (provisional)' if g.provisional else ''} — {g.meaning} " + " ".join(g.reasons))
+            for r in g.provisional_reasons:
+                add(f"- Provisional because: {r}")
+            add("")
+        if rec.repair_advice:
+            add("### Repair advice (most important first)")
+            for a in rec.repair_advice:
+                add(f"- **{a.target}** — {a.advice.replace('_', ' ')} (priority {a.priority}). {a.level_text}. {a.reason}"
+                    + (f" Grade {a.grade_now} → {a.grade_after} after repair." if a.grade_after and a.grade_after != a.grade_now else ""))
+                for opt in a.repair_options:
+                    add(f"  - {opt}")
+            add("")
         for d in rec.disclaimers:
             add(f"- {d}")
         for c in rec.conditional_findings:

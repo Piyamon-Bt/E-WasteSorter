@@ -19,6 +19,7 @@ import { Button } from '../ui/Button'
 import { toneClasses, type Tone } from '../../lib/tones'
 import { StatusPill } from '../ui/StatusPill'
 import { ResultsGlance } from './ResultsGlance'
+import { GradeCard, RepairAdviceList } from './RepairAdviceList'
 import { Notice } from '../ui/Notice'
 
 function Heading({ children }: { children: string }) {
@@ -94,6 +95,7 @@ function OptionCard({ option, badges }: { option: ActionOption; badges: string[]
                 <span className="text-muted">
                   ({c.records} record{c.records === 1 ? '' : 's'}){c.used_for_calculation ? ' · used below' : ''}
                 </span>
+                {c.note && <span className="block text-[13px] text-muted">{c.note}</span>}
               </li>
             ))}
           </ul>
@@ -245,7 +247,19 @@ export function ResultsSummary() {
         </p>
       )}
 
+      {recommendation?.grade && <GradeCard grade={recommendation.grade} />}
       {recommendation && <ResultsGlance />}
+
+      {recommendation && recommendation.repair_advice.length > 0 && (
+        <section className="space-y-4" aria-label="Repair advice">
+          <Heading>Repair advice</Heading>
+          <p className="text-[15px] text-muted">
+            Most important first: safety, then function, then appearance. Costs and value changes come from the local
+            price evidence below; nothing is estimated by the AI.
+          </p>
+          <RepairAdviceList advice={recommendation.repair_advice} />
+        </section>
+      )}
 
       {/* 1. Physical findings first */}
       <section className="space-y-4" aria-label="Physical findings">
@@ -347,7 +361,9 @@ export function ResultsSummary() {
                           {r.item}
                           <span className="block text-[12px] text-muted">
                             {r.device_state.replaceAll('_', ' ')}
+                            {r.condition_grade !== 'unspecified' ? ` · grade ${r.condition_grade}` : ''}
                             {r.part_quality !== 'not_applicable' ? ` · ${r.part_quality} part` : ''}
+                            {r.applies_to ? ' · deduction for one issue' : ''}
                           </span>
                         </td>
                         <td className="py-2 pr-3 whitespace-nowrap">

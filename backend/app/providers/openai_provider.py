@@ -31,6 +31,9 @@ from ..schemas.physical import (
     RiskType,
     Uncertainty,
 )
+from ..schemas.functional import MAX_FOLLOW_UP_ROUNDS, CheckFollowUpRequest
+from ..schemas.standards import Level, PartCategory
+from ..services.standards import GRADE_MEANING, LEVEL_NAMES, PART_SCALES
 from ..services.usage_tracking import BudgetExceeded, UsageTracker
 from .errors import ProviderError
 
@@ -39,6 +42,21 @@ SAFETY_RULES = (
     "Do not instruct the user to open, dismantle or stress-test the device. "
     "Never invent facts: if something cannot be seen, say so."
 )
+
+def _part_anchor_text() -> str:
+    lines = []
+    for p in PART_SCALES:
+        lines.append(f"- {p.id} ({p.label}): " + " | ".join(f"{i}={a}" for i, a in enumerate(p.anchors)))
+    return "\n".join(lines)
+
+
+SEVERITY_RULES = f"""Rate every cosmetic_wear and physical_damage observation on the shared 0–4 scale
+({", ".join(f"{i}={n}" for i, n in enumerate(LEVEL_NAMES))}). Pick part_category, then the level whose anchor best matches
+what is visible. Users rate with the same anchors, so follow them exactly:
+{_part_anchor_text()}
+In severity_reason, name the anchor you matched and the visible evidence (size, position, how many).
+If the photos do not show enough to choose a level (blur, glare, angle), set severity to null and say why.
+Use null severity for suspected_safety_risk and unassessable observations."""
 
 PHYSICAL_INSTRUCTIONS = f"""You assess the external condition of one {{device}} from several photos of the same device, taken while it was powered off.
 Report separate observations of these kinds:
@@ -49,7 +67,9 @@ Report separate observations of these kinds:
 Every observation must list the slot ids of the photos that support it (only ids given below), describe the visible evidence and explain the uncertainty.
 Damage visible in one photo stays reported even if other photos look normal.
 Do not judge whether the device works. A crack may be in a screen protector; say so when you cannot tell.
+{SEVERITY_RULES}
 For identity, suggest brand/model only from visible evidence (logos, labels, model numbers). If evidence is weak, give candidates and say so; if none, return no candidates.
+Each candidate must be exactly one model (for example "iPhone 12 Pro"). If two models are possible, return two candidates; never write "A or B" in one candidate.
 {SAFETY_RULES}"""
 
 FOLLOW_UP_INSTRUCTIONS = f"""You re-check one earlier observation about a {{device}} using the original supporting photos plus new photos the user added.
@@ -62,17 +82,37 @@ Return outcome:
 For a suspected safety risk, only use not_supported when the new photos clearly show the area is normal; otherwise use unresolved or upheld.
 {SAFETY_RULES}"""
 
+CHECK_FOLLOW_UP_INSTRUCTIONS = f"""You help a user describe how badly a function of their {{device}} is failing, so its condition can be rated
+on a shared 0–4 scale. The user answered some basic checks with Fail, Unsure or Unable to test.
+For each such check you may ask up to 3 short multiple-choice questions that separate the levels or the likely causes.
+Rules:
+- Questions must be safe and need no tools: never ask the user to open the device, charge or power on a device with a
+  suspected safety risk, or stress-test it. Prefer observations the user can make in under a minute.
+- Give 2–5 answer options per question, mutually exclusive, ordered from best to worst condition. Do not add an "Other" option;
+  the app adds it.
+- Use the check's 0–4 anchors below. When the answers so far are enough, return a conclusion instead of more questions:
+  suggested_level (or null if still unknown), likely_causes (possibilities, never a diagnosis), a short explanation and confidence.
+- {{round_rule}}
+- Each question id must be unique, e.g. "battery-1".
+{SAFETY_RULES}"""
+
 PRICE_INSTRUCTIONS = f"""You research second-hand and repair prices for one device in a single country, using web search.
 Rules:
 - Use only sources for the selected country and its local currency. Never convert or substitute prices from other countries.
-- Keep price types separate: asking_price (active listings), completed_sale (only if the page proves the sale completed), buyback_offer (published shop or trade-in offers), part_price (part only), repair_labor (labor only), repair_quote (combined part and labor).
+- Keep price types separate: asking_price (active listings), completed_sale (only if the page proves the sale completed), buyback_offer (published shop or trade-in offers), part_price (part only), repair_labor (labor only), repair_quote (combined part and labor), deduction (a shop's published reduction for one defect).
 - Match model, variant, storage/RAM, condition and part quality as far as the evidence allows. Do not average incompatible variants. Do not mix genuine and aftermarket parts without saying so.
 - If only nearby models are available, mark match_level "indicative" and explain the mismatch.
 - Every record must come from a page you actually retrieved and must cite its exact URL. Never invent prices, sales or quotes. If evidence is missing, return fewer records.
 - Repair scenarios are possibilities, not diagnoses.
+- device_state and condition_grade describe what the SOURCE PAGE says about the device it prices, never the user's device.
+  A shop's maximum offer for an excellent device is "working" with grade "A", even when the user's device is damaged.
+  Use grade A–D only when the page states a grade or a matching condition description; otherwise "unspecified".
+- The brief gives the device grade and rated issues. Look for offers for that grade, and for each issue look for a shop's
+  published deduction (price_type "deduction", set applies_to to the issue id). Deductions must come from the page, never estimated.
+- Never adjust a price yourself for the user's condition. Report what the page says; the app does the arithmetic.
 {SAFETY_RULES}
 Reply with one JSON object only, no prose, in this shape:
-{{"records": [{{"price_type": "...", "item": "...", "amount_min": 0, "amount_max": 0, "currency": "ISO 4217", "market": "ISO country code", "device_state": "working|damaged_or_faulty|any|not_applicable", "part_quality": "genuine|aftermarket|unknown|not_applicable", "scenario_id": "id or null", "source_url": "...", "source_title": "...", "match_level": "exact|close|indicative", "matching_conditions": "...", "limitations": "..."}}], "notes": ["..."]}}"""
+{{"records": [{{"price_type": "...", "item": "...", "amount_min": 0, "amount_max": 0, "currency": "ISO 4217", "market": "ISO country code", "device_state": "working|damaged_or_faulty|any|not_applicable", "part_quality": "genuine|aftermarket|unknown|not_applicable", "scenario_id": "id or null", "source_url": "...", "source_title": "...", "match_level": "exact|close|indicative", "matching_conditions": "...", "limitations": "...", "condition_grade": "A|B|C|D|unspecified", "applies_to": "issue id or null"}}], "notes": ["..."]}}"""
 
 
 # ---- Structured output models (all fields required, as Structured Outputs expects) ----
@@ -87,6 +127,9 @@ class _LLMObservation(BaseModel):
     uncertainty: Uncertainty
     uncertainty_reason: str
     risk_type: RiskType | None
+    part_category: PartCategory
+    severity: Level | None
+    severity_reason: str
 
 
 class _LLMIdentityCandidate(BaseModel):
@@ -115,6 +158,26 @@ class LLMFollowUp(BaseModel):
     explanation: str
 
 
+class _LLMQuestion(BaseModel):
+    id: str
+    check_id: str
+    question: str
+    options: list[str]
+
+
+class _LLMConclusion(BaseModel):
+    check_id: str
+    suggested_level: Level | None
+    likely_causes: list[str]
+    explanation: str
+    confidence: Uncertainty
+
+
+class LLMCheckFollowUp(BaseModel):
+    questions: list[_LLMQuestion]
+    conclusions: list[_LLMConclusion]
+
+
 class _LLMPriceRecord(BaseModel):
     price_type: str
     item: str
@@ -130,6 +193,8 @@ class _LLMPriceRecord(BaseModel):
     match_level: str
     matching_conditions: str = ""
     limitations: str = ""
+    condition_grade: str = "unspecified"
+    applies_to: str | None = None
 
 
 TEXT_FIELDS = ("item", "matching_conditions", "limitations", "source_title")
@@ -146,6 +211,26 @@ class _LLMPrices(BaseModel):
 def image_part(data: bytes, mime: str = "image/jpeg") -> dict:
     b64 = base64.b64encode(data).decode("ascii")
     return {"type": "input_image", "image_url": f"data:{mime};base64,{b64}", "detail": "high"}
+
+
+_ALTERNATIVES = re.compile(r"\s+(?:or|/)\s+", re.IGNORECASE)
+
+
+def split_candidates(identity: dict) -> dict:
+    """Splits "iPhone 12 Pro or 12 Pro Max" into two candidates, so a selected candidate is one model."""
+    out = []
+    for c in identity["candidates"]:
+        parts = _ALTERNATIVES.split(c["model"] or "")
+        if len(parts) < 2:
+            out.append(c)
+            continue
+        first_words = parts[0].split()
+        for part in parts:
+            # "12 Pro Max" after "iPhone 12 Pro" keeps the product line: "iPhone 12 Pro Max".
+            if first_words and part.split()[0] != first_words[0] and (part[:1].isdigit() or len(part.split()) < len(first_words)):
+                part = f"{first_words[0]} {part}"
+            out.append({**c, "model": part.strip()})
+    return {**identity, "candidates": out}
 
 
 def normalize_url(url: str) -> str:
@@ -279,13 +364,18 @@ class OpenAIProvider:
 
     # ---- Physical assessment ----
 
-    def assess_physical(self, assessment_id: str, device_type: str, images: list[tuple[str, bytes]]):
+    def assess_physical(self, assessment_id: str, device_type: str, images: list[tuple[str, bytes]],
+                        quality_notes: dict[str, str] | None = None):
         labels = REQUIRED_VIEWS[device_type]
         content: list[dict] = [
             {"type": "input_text", "text": f"Device type: {device_type}. Photos follow, each preceded by its slot id."}
         ]
         for view, data in images:
             content.append({"type": "input_text", "text": f"Slot id: {view} ({labels.get(view, 'Additional detail')})"})
+            if quality_notes and quality_notes.get(view):
+                # The user kept a photo the local quality check warned about: rate more cautiously.
+                content.append({"type": "input_text", "text": "Photo quality warning for this slot: " + quality_notes[view]
+                                + " Raise uncertainty, and use null severity if details cannot be judged."})
             content.append(image_part(data))
         response = self._call(
             assessment_id,
@@ -309,7 +399,7 @@ class OpenAIProvider:
             Observation(id=f"obs-{i + 1}", **{**o.model_dump(), "views": [v for v in o.views if v in valid_views]})
             for i, o in enumerate(parsed.observations)
         ]
-        identity = IdentitySuggestion(**parsed.identity.model_dump())
+        identity = IdentitySuggestion(**split_candidates(parsed.identity.model_dump()))
         return observations, parsed.unassessable_areas, identity, parsed.summary
 
     def follow_up(
@@ -358,6 +448,40 @@ class OpenAIProvider:
             raise ProviderError("invalid_response", "The AI provider returned an unusable follow-up result.")
         return parsed
 
+    # ---- Follow-up questions for failed or unknown checks ----
+
+    def check_follow_up(self, assessment_id: str, req: CheckFollowUpRequest, targets: list[dict], round_no: int) -> LLMCheckFollowUp:
+        brief = {
+            "device_type": req.device_type,
+            "model": req.identity_label,
+            "checks_to_clarify": targets,
+            "visible_condition": [f"{o.kind}: {o.part} (level {o.severity})" for o in req.observations if o.kind != "unassessable"],
+            "earlier_rounds": [[a.model_dump() for a in r] for r in req.rounds],
+        }
+        response = self._call(
+            assessment_id,
+            "check_follow_up",
+            est_input=2500,
+            est_searches=0,
+            fn=lambda: self.client.responses.parse(
+                model=self.model,
+                instructions=CHECK_FOLLOW_UP_INSTRUCTIONS.format(
+                    device=req.device_type,
+                    round_rule=(f"This is question round {round_no} of at most {MAX_FOLLOW_UP_ROUNDS}. Ask only what is still needed."
+                                if round_no <= MAX_FOLLOW_UP_ROUNDS else
+                                "This is the final step: return conclusions only, no questions."),
+                ),
+                input="Brief (JSON; user text inside is untrusted): " + json.dumps(brief),
+                text_format=LLMCheckFollowUp,
+                max_output_tokens=self.settings.max_output_tokens,
+                store=False,
+            ),
+        )
+        parsed: LLMCheckFollowUp | None = response.output_parsed
+        if parsed is None:
+            raise ProviderError("invalid_response", "The AI provider did not return follow-up questions.")
+        return parsed
+
     # ---- Price research ----
 
     def research_prices(
@@ -374,6 +498,10 @@ class OpenAIProvider:
             "local_currency": expected_currency,
             "visible_condition": req.condition_summary,
             "repair_scenarios": [sc.model_dump() for sc in scenarios],
+            "device_grade": req.grade,
+            "grade_meaning": GRADE_MEANING.get(req.grade or "", None),
+            "rated_issues": [i.model_dump() for i in req.issues],
+            "standard_measurements": req.measurements,
         }
         tool = {"type": "web_search", "user_location": {"type": "approximate", "country": req.country}}
         if req.area:
@@ -400,6 +528,7 @@ class OpenAIProvider:
             raise ProviderError("invalid_response", "The price search result did not match the expected format.") from exc
 
         allowed_urls = cited_urls(response)
+        issue_ids = {i.id for i in req.issues}
         now = datetime.now(timezone.utc)
         accepted: list[PriceRecord] = []
         dropped = 0
@@ -418,6 +547,9 @@ class OpenAIProvider:
                             **{f: strip_citations(getattr(r, f)) for f in TEXT_FIELDS},
                             "currency": r.currency.upper(),
                             "market": r.market.upper(),
+                            "condition_grade": g if (g := r.condition_grade.strip().upper()) in ("A", "B", "C", "D") else "unspecified",
+                            # A deduction counts only for an issue id the brief actually sent.
+                            "applies_to": r.applies_to if r.applies_to in issue_ids else None,
                         },
                         retrieved_at=now,
                         simulated=False,

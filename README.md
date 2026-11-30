@@ -5,7 +5,9 @@ A localhost web prototype that assesses **one laptop or mobile phone** from phot
 It runs in two modes:
 
 - **Mock mode** (default): no API keys and zero paid calls. Results are clearly labelled simulated fixtures.
-- **Live mode**: OpenAI Responses API (`gpt-6.1-terra`) for image assessment and web-search price research, plus Google Places API (New) for nearby services. Needs your own keys and billing.
+- **Live mode**: OpenAI Responses API (`gpt-6.1-terra`) for image assessment, check follow-up questions and web-search price research, plus Google Places API (New) for nearby services. Needs your own keys and billing.
+- **Shared severity scale (0–4)** for damage and functions, standard measurements (battery health…), device grade A–D, grade-based prices with shop deductions, and ordered repair advice.
+- **Local photo checks** (free, no API): a trained sharpness model and a pretrained device detector ask for a retake before analysis.
 
 > Status: the mock workflow is implemented and tested locally. The live integrations are implemented and checked offline against the official SDK request format, but **not verified against the real services**, because no credentials were available. No model accuracy has been measured.
 
@@ -67,6 +69,8 @@ cd frontend && npm test && npm run typecheck && npm run lint && npm run build
 - [docs/API.md](docs/API.md) — backend endpoints with examples
 - [docs/TESTING.md](docs/TESTING.md) — automated tests, mock scenarios, demo script
 - [docs/LIMITATIONS.md](docs/LIMITATIONS.md) — what is not done or not verified
+- [ml/README.md](ml/README.md) — the local photo-quality models (sharpness model training, device detector, evaluation)
+- [docs/PHOTO_TEST_SET_TH.md](docs/PHOTO_TEST_SET_TH.md) — shot list for the real-photo test set (Thai)
 - [docs/EWASTE_MVP_REQUIREMENTS.md](docs/EWASTE_MVP_REQUIREMENTS.md) — agreed requirements
 
 ## Project layout

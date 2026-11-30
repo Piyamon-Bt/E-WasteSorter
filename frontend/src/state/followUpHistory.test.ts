@@ -9,7 +9,7 @@ const photo = (slot: string): SlotPhoto => ({ id: `p-${slot}`, file: {} as File,
 
 const damage: Observation = {
   id: 'obs-1', kind: 'physical_damage', part: 'Back panel', description: '', views: ['back'],
-  visible_evidence: '', uncertainty: 'medium', uncertainty_reason: '', risk_type: null,
+  visible_evidence: '', uncertainty: 'medium', uncertainty_reason: '', risk_type: null, part_category: 'other', severity: null, severity_reason: '',
 }
 const swelling: Observation = { ...damage, id: 'other', kind: 'suspected_safety_risk', part: 'Back panel lifting', risk_type: 'swelling' }
 const cosmetic: Observation = { ...damage, id: 'other', kind: 'cosmetic_wear', part: 'Scratches' }

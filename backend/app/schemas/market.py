@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from .common import DeviceType, ProviderIssue, ResultSource
+from .standards import Grade
 
 PriceType = Literal[
     "asking_price",  # active listing
@@ -12,6 +13,7 @@ PriceType = Literal[
     "part_price",  # part only, no labor
     "repair_labor",  # labor only
     "repair_quote",  # combined part + labor
+    "deduction",  # a shop's published price reduction for one defect (applies_to names the issue)
 ]
 DeviceState = Literal["working", "damaged_or_faulty", "any", "not_applicable"]
 PartQuality = Literal["genuine", "aftermarket", "unknown", "not_applicable"]
@@ -67,12 +69,25 @@ class PriceRecord(BaseModel):
     matching_conditions: str
     limitations: str
     simulated: bool
+    # The condition grade the source page itself states (A best … D worst), never the user's device grade.
+    condition_grade: Grade | Literal["unspecified"] = "unspecified"
+    # For deductions: the issue id from the research brief this reduction applies to.
+    applies_to: str | None = None
 
 
 class ChannelStatus(BaseModel):
     price_type: PriceType
     status: Literal["found", "insufficient_data", "not_searched"]
     note: str
+
+
+class PriceIssue(BaseModel):
+    """One rated issue, e.g. id "obs-1", label "Screen", level 3, detail = the matched anchor."""
+
+    id: str
+    label: str
+    level: int
+    detail: str
 
 
 class PriceRequest(BaseModel):
@@ -85,6 +100,10 @@ class PriceRequest(BaseModel):
     failed_checks: list[str] = []
     # True when charging failed with a charger the user knows works (accessory ruled out).
     accessory_ruled_out: bool = False
+    # Device grade and the rated issues behind it, so prices can be searched for this condition.
+    grade: Grade | None = None
+    issues: list[PriceIssue] = []
+    measurements: dict[str, float] = {}
 
 
 class PriceResearch(BaseModel):

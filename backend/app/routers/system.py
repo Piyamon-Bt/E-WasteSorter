@@ -2,6 +2,8 @@ from fastapi import APIRouter
 
 from ..config import get_settings
 from ..fixtures.mock_data import MOCK_SCENARIOS
+from ..schemas.standards import StandardsResponse
+from ..services.standards import standards
 from ..services.usage_tracking import get_tracker
 
 router = APIRouter(prefix="/api", tags=["system"])
@@ -38,3 +40,9 @@ def health():
 @router.get("/usage")
 def usage():
     return get_tracker().summary()
+
+
+@router.get("/standards", response_model=StandardsResponse)
+def get_standards():
+    """The shared 0–4 severity anchors, standard measurements and grade rules (the same ones the AI uses)."""
+    return standards()

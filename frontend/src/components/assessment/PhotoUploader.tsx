@@ -9,6 +9,7 @@ import { Button } from '../ui/Button'
 import { PhotoThumb } from '../ui/PhotoThumb'
 import { FilePickButton } from '../ui/FilePickButton'
 import { Notice } from '../ui/Notice'
+import { PhotoCheckStatus } from './PhotoCheckStatus'
 
 const GUIDANCE = [
   'Keep the device switched off for all photos. Power-on checks come later, after the physical review.',
@@ -30,6 +31,7 @@ export function PhotoUploader() {
   }
   const device = deviceById[state.deviceType]
   const missing = selectMissingSlots(state)
+  const needsRetake = state.photos.filter((p) => p.check?.issues.some((i) => i.blocking))
   const details = selectDetailPhotos(state)
   const processing = state.analysis.status === 'processing'
   const serverIssue = (slot: string) => state.photoProblems.imageIssues.filter((i) => i.view === slot)
@@ -95,6 +97,7 @@ export function PhotoUploader() {
                   </Button>
                 )}
               </div>
+              {photo && <PhotoCheckStatus photo={photo} />}
               {(errors[view.id] || issues.length > 0) && (
                 <ul className="mt-1 space-y-1 text-[14px]" aria-live="polite">
                   {errors[view.id] && <li className="text-danger">{errors[view.id]}</li>}
@@ -121,6 +124,7 @@ export function PhotoUploader() {
             {details.map((p, i) => (
               <li key={p.id} className="w-28">
                 <PhotoThumb photo={p} alt={`Additional detail ${i + 1}`} className="aspect-square w-full rounded-md border border-line object-cover" />
+                <PhotoCheckStatus photo={p} />
                 <Button variant="quiet" className="-ml-3" disabled={processing} aria-label={`Remove detail photo ${i + 1}`} onClick={() => actions.removePhoto(p.id)}>
                   Remove
                 </Button>
@@ -154,9 +158,14 @@ export function PhotoUploader() {
       </div>
 
       <div className="space-y-3">
-        <Button onClick={analyze} disabled={missing.length > 0 || processing || busy}>
+        <Button onClick={analyze} disabled={missing.length > 0 || processing || busy || needsRetake.length > 0}>
           {processing ? 'Analyzing…' : 'Analyze photos'}
         </Button>
+        {needsRetake.length > 0 && (
+          <p className="text-[15px] text-danger" aria-live="polite">
+            Retake {needsRetake.length === 1 ? 'one photo' : `${needsRetake.length} photos`} before analysis (see the notes above).
+          </p>
+        )}
         {missing.length > 0 && (
           <p className="text-[15px] text-muted" aria-live="polite">
             Still needed: {missing.map((m) => m.label).join(', ')}.

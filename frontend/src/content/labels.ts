@@ -1,6 +1,7 @@
 // Functional English labels shared across components.
 
-import type { Action, CheckAnswer, CheckStatus, ObservationKind, PriceType, UserResponse } from '../types/api'
+import type { Tone } from '../lib/tones'
+import type { Action, AdviceKind, CheckAnswer, CheckStatus, Grade, ObservationKind, PriceType, UserResponse } from '../types/api'
 
 export const kindLabels: Record<ObservationKind, string> = {
   suspected_safety_risk: 'Suspected safety risk',
@@ -38,6 +39,7 @@ export const priceTypeLabels: Record<PriceType, string> = {
   part_price: 'Part price',
   repair_labor: 'Repair labor',
   repair_quote: 'Repair quote (part + labor)',
+  deduction: 'Shop deduction for a defect',
 }
 
 export const actionLabels: Record<Action, string> = {
@@ -81,3 +83,24 @@ export function formatMoney(m: { min: number; max: number; currency: string } | 
 export function formatDate(iso: string): string {
   return new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
 }
+
+/** Shared 0–4 severity scale; the anchors per part and per check come from the backend. */
+export const levelNames = ['None', 'Minor', 'Moderate', 'Major', 'Severe']
+
+export function levelTone(level: number | null | undefined): Tone {
+  if (level === null || level === undefined) return 'neutral'
+  return level <= 1 ? 'good' : level === 2 ? 'warn' : 'bad'
+}
+
+export const adviceLabels: Record<AdviceKind, { label: string; tone: Tone }> = {
+  inspect_first: { label: 'Inspect first', tone: 'bad' },
+  repair: { label: 'Repair to keep using', tone: 'warn' },
+  worth_for_resale: { label: 'Worth repairing before selling', tone: 'good' },
+  depends_on_option: { label: 'Depends on the repair option', tone: 'warn' },
+  not_worth_for_resale: { label: 'Not worth repairing to sell', tone: 'neutral' },
+  optional: { label: 'Optional', tone: 'neutral' },
+  not_needed: { label: 'No repair needed', tone: 'good' },
+  get_quote: { label: 'Get a quote first', tone: 'neutral' },
+}
+
+export const gradeTone: Record<Grade, Tone> = { A: 'good', B: 'good', C: 'warn', D: 'bad' }

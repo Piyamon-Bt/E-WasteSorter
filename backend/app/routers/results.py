@@ -3,10 +3,22 @@ from fastapi.responses import PlainTextResponse
 
 from ..config import get_settings
 from ..schemas.market import PriceRequest, PriceResearch, ServicesRequest, ServicesResult
-from ..schemas.recommendation import AssessmentSnapshot, RecommendationResult, ReportRequest
+from ..schemas.recommendation import (
+    AssessmentSnapshot,
+    GradeRequest,
+    GradeResponse,
+    RecommendationResult,
+    ReportRequest,
+)
 from ..services import local_services, price_research, recommendations, report_export
 
 router = APIRouter(prefix="/api", tags=["results"])
+
+
+@router.post("/grade", response_model=GradeResponse)
+def device_grade(req: GradeRequest):
+    """Device grade A–D from the rated issues (the most severe issue decides). Plain rules, no AI."""
+    return recommendations.grade_for(req)
 
 
 @router.post("/market/prices", response_model=PriceResearch)

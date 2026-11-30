@@ -4,8 +4,9 @@ from pydantic import BaseModel
 
 from .common import DeviceType, Money
 from .functional import FunctionalEvaluation
-from .market import ConfirmedIdentity, PriceResearch, PriceType, ServicesResult
+from .market import ConfirmedIdentity, PriceIssue, PriceResearch, PriceType, ServicesResult
 from .physical import ObservationReview, PhysicalAssessment
+from .standards import Grade, GradeResult
 
 Action = Literal["reuse", "resell_as_is", "repair_then_reuse", "repair_then_resell", "recycle"]
 
@@ -37,6 +38,7 @@ class SaleChannelEstimate(BaseModel):
     range: Money
     records: int
     used_for_calculation: bool
+    note: str = ""
 
 
 class ActionOption(BaseModel):
@@ -70,6 +72,31 @@ class Ranking(BaseModel):
     complete: bool
 
 
+AdviceKind = Literal[
+    "inspect_first", "repair", "worth_for_resale", "depends_on_option", "not_worth_for_resale", "optional", "not_needed", "get_quote"
+]
+
+
+class RepairAdvice(BaseModel):
+    """Advice for one rated issue: whether to repair, in what order, the options and what it changes."""
+
+    issue_id: str
+    target: str
+    kind: Literal["safety", "function", "physical"]
+    level: int | None
+    level_text: str
+    priority: Literal[1, 2, 3]  # 1 safety, 2 function, 3 appearance
+    advice: AdviceKind
+    reason: str
+    repair_cost: Money | None
+    repair_options: list[str]
+    grade_now: Grade | None
+    grade_after: Grade | None
+    value_now: Money | None
+    value_after: Money | None
+    value_gain: Money | None
+
+
 class RecommendationResult(BaseModel):
     options: list[ActionOption]
     financial_ranking: Ranking
@@ -80,6 +107,20 @@ class RecommendationResult(BaseModel):
     disclaimers: list[str]
     # General guidance, shown separately from the ranked options.
     disposal_guidance: list[str] = []
+    grade: GradeResult | None = None
+    repair_advice: list[RepairAdvice] = []
+
+
+class GradeRequest(BaseModel):
+    device_type: DeviceType
+    physical: PhysicalAssessment
+    reviews: list[ObservationReview] = []
+    functional: FunctionalEvaluation | None = None
+
+
+class GradeResponse(BaseModel):
+    grade: GradeResult
+    issues: list[PriceIssue]
 
 
 class ReportRequest(BaseModel):

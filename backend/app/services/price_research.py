@@ -12,7 +12,7 @@ from ..providers.errors import ProviderError
 from ..schemas.market import ChannelStatus, PriceRequest, PriceResearch
 from .recommendations import derive_repair_scenarios
 
-ALL_TYPES = ("asking_price", "completed_sale", "buyback_offer", "part_price", "repair_labor", "repair_quote")
+ALL_TYPES = ("asking_price", "completed_sale", "buyback_offer", "part_price", "repair_labor", "repair_quote", "deduction")
 
 # Local currency per country for currency checks. Countries not listed are
 # accepted with any currency the source states, as long as the market matches.

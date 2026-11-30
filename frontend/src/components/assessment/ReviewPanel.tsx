@@ -1,19 +1,22 @@
 import { AlertTriangle, ImagePlus, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { viewLabel } from '../../content/devices'
-import { kindLabels, kindOrder, responseLabels } from '../../content/labels'
+import { kindLabels, kindOrder, levelNames, levelTone, responseLabels } from '../../content/labels'
 import { effectiveObservation, hasOpenRisk } from '../../lib/observations'
 import { preparePhotos } from '../../lib/photos'
 import { useAssessment } from '../../state/AssessmentContext'
 import { emptyReview } from '../../state/assessmentReducer'
 import { useNavigation } from '../../state/Navigation'
 import { selectUnreviewed } from '../../state/selectors'
+import { useStandards } from '../../hooks/useStandards'
 import type { Observation, UserResponse } from '../../types/api'
 import { Button } from '../ui/Button'
 import { PhotoThumb } from '../ui/PhotoThumb'
 import { ChoiceGroup } from '../ui/ChoiceGroup'
 import { FilePickButton } from '../ui/FilePickButton'
+import { LevelPicker } from '../ui/LevelPicker'
 import { Notice } from '../ui/Notice'
+import { StatusPill } from '../ui/StatusPill'
 
 const responseOptions = (Object.keys(responseLabels) as UserResponse[]).map((value) => ({ value, label: responseLabels[value] }))
 const MAX_EXTRA = 4
@@ -36,6 +39,10 @@ function ObservationCard({ observation }: { observation: Observation }) {
   const isRisk = hasOpenRisk(observation, history)
   const priorRiskOnly = isRisk && shown.kind !== 'suspected_safety_risk'
   const canRecheck = review.response === 'disagree' || review.response === 'unsure'
+  const standards = useStandards()
+  const rated = shown.kind === 'cosmetic_wear' || shown.kind === 'physical_damage'
+  const scale = standards?.parts.find((p) => p.id === shown.part_category) ?? standards?.parts.find((p) => p.id === 'other')
+  const [changingLevel, setChangingLevel] = useState(false)
 
   async function addExtra(files: File[]) {
     const { photos: added, errors } = await preparePhotos(files, 'followup', MAX_EXTRA - review.extraPhotos.length)
@@ -65,6 +72,28 @@ function ObservationCard({ observation }: { observation: Observation }) {
         <dd className="text-ink">
           {shown.uncertainty} — {shown.uncertainty_reason}
         </dd>
+        {rated && (
+          <>
+            <dt className="text-muted">Severity</dt>
+            <dd className="text-ink">
+              <span className="flex flex-wrap items-center gap-2">
+                {shown.severity !== null ? (
+                  <StatusPill tone={levelTone(shown.severity)}>
+                    AI: level {shown.severity} · {levelNames[shown.severity]}
+                  </StatusPill>
+                ) : (
+                  <StatusPill tone="neutral">AI: not rated from these photos</StatusPill>
+                )}
+                {review.userSeverity !== null && (
+                  <StatusPill tone={levelTone(review.userSeverity)}>
+                    You: level {review.userSeverity} · {levelNames[review.userSeverity]}
+                  </StatusPill>
+                )}
+              </span>
+              {shown.severity_reason && <span className="mt-1 block text-muted">{shown.severity_reason}</span>}
+            </dd>
+          </>
+        )}
         <dt className="text-muted">Photos</dt>
         <dd className="text-ink">{shown.views.map((v) => viewLabel(state.deviceType, v)).join(', ') || 'None'}</dd>
       </dl>
@@ -85,6 +114,28 @@ function ObservationCard({ observation }: { observation: Observation }) {
             options={responseOptions}
             onChange={(r) => actions.respond(observation.id, r)}
           />
+          {rated && scale && (review.response === 'disagree' || review.response === 'unsure' || changingLevel || review.userSeverity !== null) && (
+            <div className="space-y-2">
+              <LevelPicker
+                legend="How bad is it on your device?"
+                hint={`Same scale the AI used for “${scale.label}”. Your level is used for the grade and price.`}
+                anchors={scale.anchors}
+                value={review.userSeverity ?? shown.severity}
+                suggested={shown.severity}
+                onChange={(level) => actions.setUserSeverity(observation.id, level === shown.severity ? null : level)}
+              />
+              {review.userSeverity !== null && (
+                <Button variant="quiet" className="-ml-3" onClick={() => actions.setUserSeverity(observation.id, null)}>
+                  Use the AI's level
+                </Button>
+              )}
+            </div>
+          )}
+          {rated && scale && review.response === 'agree' && !changingLevel && review.userSeverity === null && (
+            <Button variant="quiet" className="-ml-3" onClick={() => setChangingLevel(true)}>
+              Change the level
+            </Button>
+          )}
           <label className="block text-[14px] text-muted">
             Explain (optional)
             <textarea

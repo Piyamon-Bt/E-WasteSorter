@@ -33,6 +33,9 @@ COSMETIC = {
     "mobile": {
         "kind": "cosmetic_wear",
         "part": "Back panel",
+        "part_category": "back",
+        "severity": 1,
+        "severity_reason": "Matches back level 1: light scuffs (simulated).",
         "description": "Light scratches across the back panel.",
         "views": ["back"],
         "visible_evidence": "Fine scratches visible in reflected light; no cracks or dents.",
@@ -43,6 +46,9 @@ COSMETIC = {
     "laptop": {
         "kind": "cosmetic_wear",
         "part": "Outer lid corners",
+        "part_category": "lid_body",
+        "severity": 1,
+        "severity_reason": "Matches lid level 1: light scuffs (simulated).",
         "description": "Scuffs on two corners of the outer lid.",
         "views": ["lid"],
         "visible_evidence": "Paint worn at the corners; the lid surface is otherwise flat.",
@@ -56,6 +62,9 @@ DAMAGE = {
     "mobile": {
         "kind": "physical_damage",
         "part": "Front glass",
+        "part_category": "screen",
+        "severity": 3,
+        "severity_reason": "Matches screen level 3: crack across the viewing area, still readable (simulated).",
         "description": "Cracked front glass, spreading from the lower-left corner.",
         "views": ["front"],
         "visible_evidence": "Crack lines visible across the lower half of the screen glass.",
@@ -69,6 +78,9 @@ DAMAGE = {
     "laptop": {
         "kind": "physical_damage",
         "part": "Left hinge cover",
+        "part_category": "hinge",
+        "severity": 2,
+        "severity_reason": "Matches hinge level 2: visible crack in the hinge cover (simulated).",
         "description": "Hinge cover on the left side is cracked and partly detached.",
         "views": ["left"],
         "visible_evidence": "A gap and crack line where the hinge cover meets the base.",
@@ -131,6 +143,8 @@ IDENTITY_UNKNOWN = {
 # Simulated Thai market price fixtures, keyed by device type. Amounts in THB.
 # Only "TH" has simulated data so the "no foreign price substitution" rule is visible elsewhere.
 MOCK_PRICE_COUNTRIES = {"TH": "THB"}
+# Simulated shop deductions per issue level (a shop's published reduction for one defect).
+DEDUCTIONS = {2: (500, 800), 3: (1200, 1800), 4: (2500, 3500)}
 
 PRICES = {
     "mobile": {
@@ -138,6 +152,7 @@ PRICES = {
         "asking_damaged": (4000, 5500),
         "buyback_working": (6500, 7500),
         "buyback_damaged": (2500, 3200),
+        "buyback_grades": {"A": (7000, 7500), "B": (5800, 6500), "C": (4000, 4800), "D": (2000, 2800)},
         "quotes": {
             "front_glass_or_screen": [("repair_quote", "aftermarket", (1800, 2400)), ("part_price", "genuine", (2800, 3200)), ("repair_labor", "not_applicable", (500, 800))],
             "charging_port": [("repair_quote", "unknown", (800, 1200))],
@@ -152,6 +167,7 @@ PRICES = {
         "asking_damaged": (5000, 7000),
         "buyback_working": (8000, 9500),
         "buyback_damaged": (3000, 4000),
+        "buyback_grades": {"A": (9000, 9500), "B": (7500, 8500), "C": (5000, 6000), "D": (2500, 3500)},
         "quotes": {
             "hinge": [("repair_quote", "unknown", (1500, 2500))],
             "charging_port": [("repair_quote", "unknown", (1000, 1600))],

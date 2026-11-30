@@ -1,12 +1,17 @@
 import type {
   AccessoryCheck,
   CheckAnswer,
+  CheckConclusion,
+  CheckFollowUpResult,
   ConfirmedIdentity,
   DeviceType,
+  FollowUpAnswer,
+  FollowUpQuestion,
   FollowUpResult,
   FunctionalEvaluation,
   FunctionalPlan,
   ImageQualityIssue,
+  LevelSource,
   PhysicalAssessment,
   PriceResearch,
   RecommendationResult,
@@ -32,6 +37,21 @@ export interface CheckAnswerDraft {
   answer: CheckAnswer | null
   note: string
   accessory_check?: AccessoryCheck | null
+  level?: number | null
+  level_source?: LevelSource | null
+  measurements?: Record<string, number>
+}
+
+/** AI follow-up questions for checks answered Fail / Unsure / Unable, and the user's answers. */
+export interface CheckFollowUpState {
+  status: AsyncStatus
+  rounds: FollowUpAnswer[][]
+  questions: FollowUpQuestion[]
+  answers: Record<string, string>
+  conclusions: CheckConclusion[]
+  done: boolean
+  source: CheckFollowUpResult['source'] | null
+  error: string | null
 }
 
 export interface ResearchState {
@@ -55,6 +75,7 @@ export interface AssessmentState {
   reviewConfirmed: boolean
   plan: Remote<FunctionalPlan>
   checkAnswers: Record<string, CheckAnswerDraft>
+  checkFollowUp: CheckFollowUpState
   functional: Remote<FunctionalEvaluation>
   identity: ConfirmedIdentity | null
   location: LocationState | null
@@ -67,6 +88,9 @@ export interface AssessmentState {
 }
 
 const idle = <T>(): Remote<T> => ({ status: 'idle', data: null, error: null })
+export const idleCheckFollowUp: CheckFollowUpState = {
+  status: 'idle', rounds: [], questions: [], answers: {}, conclusions: [], done: false, source: null, error: null,
+}
 const idleResearch: ResearchState = { status: 'idle', prices: null, services: null, recommendation: null, error: null }
 
 /** Pre-selected so the photo slots and the 3D model are never empty. */
@@ -88,6 +112,7 @@ export function createInitialState(mockScenario: string | null = null): Assessme
     reviewConfirmed: false,
     plan: idle(),
     checkAnswers: {},
+    checkFollowUp: idleCheckFollowUp,
     functional: idle(),
     identity: null,
     location: null,
@@ -105,6 +130,7 @@ export const emptyReview: ReviewDraft = {
   followUpStatus: 'idle',
   followUpError: null,
   followUpSeq: 0,
+  userSeverity: null,
 }
 
 export type Action =
@@ -117,6 +143,7 @@ export type Action =
   | { type: 'analysis/failure'; key: number; error: string; slotProblems?: string[]; imageIssues?: ImageQualityIssue[] }
   | { type: 'review/respond'; id: string; response: UserResponse }
   | { type: 'review/note'; id: string; note: string }
+  | { type: 'review/severity'; id: string; level: number | null }
   | { type: 'review/addExtra'; id: string; photos: SlotPhoto[] }
   | { type: 'review/removeExtra'; id: string; photoId: string }
   | { type: 'followUp/start'; id: string }
@@ -128,6 +155,14 @@ export type Action =
   | { type: 'checks/answer'; checkId: string; answer: CheckAnswer }
   | { type: 'checks/note'; checkId: string; note: string }
   | { type: 'checks/accessory'; checkId: string; accessory: AccessoryCheck }
+  | { type: 'checks/level'; checkId: string; level: number | null }
+  | { type: 'checks/measure'; checkId: string; measureId: string; value: number | null }
+  | { type: 'checks/applyConclusion'; checkId: string; level: number }
+  | { type: 'checkFollowUp/start' }
+  | { type: 'checkFollowUp/success'; key: number; result: CheckFollowUpResult }
+  | { type: 'checkFollowUp/failure'; key: number; error: string }
+  | { type: 'checkFollowUp/answer'; questionId: string; answer: string }
+  | { type: 'photos/check'; id: string; check: NonNullable<SlotPhoto['check']> }
   | { type: 'functional/start' }
   | { type: 'functional/success'; key: number; result: FunctionalEvaluation }
   | { type: 'functional/failure'; key: number; error: string }
@@ -150,6 +185,7 @@ function invalidate(state: AssessmentState, stage: Stage): AssessmentState {
   if (stage === 'functional') return next
   next.plan = idle()
   next.reviewConfirmed = false
+  next.checkFollowUp = idleCheckFollowUp
   if (stage === 'review') return next
   return {
     ...next,
@@ -210,6 +246,8 @@ export function assessmentReducer(state: AssessmentState, action: Action): Asses
       return updateReview(invalidate(state, 'review'), action.id, { response: action.response })
     case 'review/note':
       return updateReview(invalidate(state, 'review'), action.id, { note: action.note })
+    case 'review/severity':
+      return updateReview(invalidate(state, 'review'), action.id, { userSeverity: action.level })
     case 'review/addExtra': {
       const current = state.reviews[action.id] ?? emptyReview
       return updateReview(state, action.id, { extraPhotos: [...current.extraPhotos, ...action.photos] })
@@ -244,11 +282,10 @@ export function assessmentReducer(state: AssessmentState, action: Action): Asses
       return { ...state, plan: { status: 'failed', data: null, error: action.error } }
 
     case 'checks/answer': {
-      const current = state.checkAnswers[action.checkId] ?? { answer: null, note: '' }
-      return {
-        ...invalidate(state, 'functional'),
-        checkAnswers: { ...state.checkAnswers, [action.checkId]: { ...current, answer: action.answer } },
-      }
+      // A pass clears any level; a new answer means the old follow-up questions no longer apply.
+      const patch: Partial<CheckAnswerDraft> = { answer: action.answer }
+      if (action.answer === 'pass') Object.assign(patch, { level: null, level_source: null })
+      return { ...withCheck(state, action.checkId, patch), checkFollowUp: idleCheckFollowUp }
     }
     case 'checks/note': {
       const current = state.checkAnswers[action.checkId] ?? { answer: null, note: '' }
@@ -264,6 +301,60 @@ export function assessmentReducer(state: AssessmentState, action: Action): Asses
         checkAnswers: { ...state.checkAnswers, [action.checkId]: { ...current, accessory_check: action.accessory } },
       }
     }
+    case 'checks/level':
+      return withCheck(state, action.checkId, { level: action.level, level_source: action.level === null ? null : 'user' })
+    case 'checks/measure': {
+      const current = state.checkAnswers[action.checkId]?.measurements ?? {}
+      const { [action.measureId]: _dropped, ...rest } = current
+      const measurements = action.value === null ? rest : { ...rest, [action.measureId]: action.value }
+      return withCheck(state, action.checkId, { measurements })
+    }
+    case 'checks/applyConclusion': {
+      // Accepting the suggested level turns Unsure/Unable into a rated answer; the follow-up history stays.
+      const current = state.checkAnswers[action.checkId] ?? { answer: null, note: '' }
+      return {
+        ...invalidate(state, 'functional'),
+        checkAnswers: {
+          ...state.checkAnswers,
+          // Level 0–1 still works (a minor issue at most); 2 or more counts as a fault, as with measurements.
+          [action.checkId]: { ...current, answer: action.level <= 1 ? 'pass' : 'fail', level: action.level, level_source: 'follow_up' },
+        },
+      }
+    }
+    case 'checkFollowUp/start':
+      return { ...state, checkFollowUp: { ...state.checkFollowUp, status: 'processing', error: null } }
+    case 'checkFollowUp/success': {
+      if (action.key !== state.inputKey) return state
+      const f = state.checkFollowUp
+      // The questions just answered become a finished round.
+      const answered = f.questions
+        .filter((q) => f.answers[q.id])
+        .map((q) => ({ question_id: q.id, check_id: q.check_id, question: q.question, answer: f.answers[q.id] }))
+      return {
+        ...state,
+        checkFollowUp: {
+          status: 'complete',
+          rounds: answered.length ? [...f.rounds, answered] : f.rounds,
+          questions: action.result.questions,
+          answers: {},
+          conclusions: action.result.conclusions.length ? action.result.conclusions : f.conclusions,
+          done: action.result.done,
+          source: action.result.source,
+          error: null,
+        },
+      }
+    }
+    case 'checkFollowUp/failure':
+      if (action.key !== state.inputKey) return state
+      return { ...state, checkFollowUp: { ...state.checkFollowUp, status: 'failed', error: action.error } }
+    case 'checkFollowUp/answer':
+      return {
+        ...state,
+        checkFollowUp: { ...state.checkFollowUp, answers: { ...state.checkFollowUp.answers, [action.questionId]: action.answer } },
+      }
+    case 'photos/check':
+      return { ...state, photos: state.photos.map((p) => (p.id === action.id ? { ...p, check: action.check } : p)) }
+
     case 'functional/start':
       return { ...state, functional: { status: 'processing', data: null, error: null } }
     case 'functional/success':
@@ -302,6 +393,11 @@ export function assessmentReducer(state: AssessmentState, action: Action): Asses
     case 'reset':
       return createInitialState(state.mockScenario)
   }
+}
+
+function withCheck(state: AssessmentState, checkId: string, patch: Partial<CheckAnswerDraft>): AssessmentState {
+  const current = state.checkAnswers[checkId] ?? { answer: null, note: '' }
+  return { ...invalidate(state, 'functional'), checkAnswers: { ...state.checkAnswers, [checkId]: { ...current, ...patch } } }
 }
 
 function clearSlot(state: AssessmentState, slot: string) {

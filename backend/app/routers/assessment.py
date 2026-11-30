@@ -1,12 +1,26 @@
 from fastapi import APIRouter, File, Form, Header, HTTPException, Response, UploadFile
-from pydantic import TypeAdapter, ValidationError
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from ..config import Settings, get_settings
 from ..providers.errors import ProviderError
 from ..schemas.common import DeviceType
-from ..schemas.functional import EvaluateRequest, FunctionalEvaluation, FunctionalPlan, PlanRequest
-from ..schemas.physical import FollowUpResult, Observation, PhysicalAssessment, UserResponse
-from ..services import functional_checks, image_assessment
+from ..schemas.functional import (
+    CheckFollowUpRequest,
+    CheckFollowUpResult,
+    EvaluateRequest,
+    FunctionalEvaluation,
+    FunctionalPlan,
+    PlanRequest,
+)
+from ..schemas.physical import (
+    FollowUpResult,
+    ImageQualityIssue,
+    Observation,
+    PhotoQuality,
+    PhysicalAssessment,
+    UserResponse,
+)
+from ..services import check_follow_ups, functional_checks, image_assessment
 from ..services.image_assessment import UploadedImage
 
 router = APIRouter(prefix="/api", tags=["assessment"])
@@ -55,6 +69,23 @@ async def photo_preview(file: UploadFile = File(...)):
     if preview is None:
         raise HTTPException(422, {"message": "The file could not be read as an image."})
     return Response(preview, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+class PhotoCheck(BaseModel):
+    quality: PhotoQuality | None
+    issues: list[ImageQualityIssue]
+
+
+@router.post("/photos/check", response_model=PhotoCheck)
+async def photo_check(
+    file: UploadFile = File(...), view: str = Form(...), device_type: DeviceType | None = Form(None)
+):
+    """Checks one photo as soon as it is added: format, size, exposure, sharpness and framing.
+    Runs local models only; no AI provider is called and nothing is stored."""
+    settings = get_settings()
+    images = await _read([file], [view], settings)
+    prepared, issues = image_assessment.check_image(images[0], settings, device_type)
+    return PhotoCheck(quality=prepared.quality if prepared else None, issues=issues)
 
 
 @router.post("/assessments/physical", response_model=PhysicalAssessment)
@@ -130,3 +161,16 @@ def check_plan(req: PlanRequest):
 @router.post("/checks/evaluate", response_model=FunctionalEvaluation)
 def check_evaluate(req: EvaluateRequest):
     return functional_checks.evaluate(req.device_type, req.observations, req.reviews, req.responses)
+
+
+@router.post("/checks/follow-up", response_model=CheckFollowUpResult)
+def check_follow_up(
+    req: CheckFollowUpRequest,
+    x_assessment_id: str = Header(..., min_length=8, max_length=64),
+    x_mock_scenario: str | None = Header(None),
+):
+    """Follow-up questions (and suggested levels) for checks answered Fail, Unsure or Unable to test."""
+    try:
+        return check_follow_ups.follow_up(get_settings(), x_assessment_id, req, x_mock_scenario)
+    except ProviderError as exc:
+        raise _provider_http_error(exc, "check_follow_up") from exc

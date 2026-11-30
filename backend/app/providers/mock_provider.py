@@ -23,6 +23,7 @@ from ..schemas.physical import (
     Observation,
     PhysicalAssessment,
 )
+from ..schemas.functional import CheckConclusion, CheckFollowUpRequest, FollowUpQuestion
 from .errors import ProviderError
 
 MOCK_MODEL = "mock-fixture"
@@ -153,6 +154,16 @@ def research_prices(req: PriceRequest, scenarios: list[RepairScenario], scenario
     records.append(rec("asking_price", "Used, damaged or faulty", p["asking_damaged"], "damaged_or_faulty", "not_applicable", None))
     records.append(rec("buyback_offer", "Shop buyback, working", p["buyback_working"], "working", "not_applicable", None))
     records.append(rec("buyback_offer", "Shop buyback, damaged", p["buyback_damaged"], "damaged_or_faulty", "not_applicable", None))
+    if req.grade:
+        # Graded offers and per-defect deductions, as many buyback shops publish them.
+        for g, amount in p["buyback_grades"].items():
+            r = rec("buyback_offer", f"Shop buyback, grade {g}", amount, "any", "not_applicable", None)
+            records.append(r.model_copy(update={"condition_grade": g}))
+        for issue in req.issues:
+            if issue.level in fx.DEDUCTIONS:
+                r = rec("deduction", f"Deduction: {issue.label} (level {issue.level})", fx.DEDUCTIONS[issue.level],
+                        "not_applicable", "not_applicable", None)
+                records.append(r.model_copy(update={"applies_to": issue.id}))
     for s in scenarios:
         for price_type, quality, amount in p["quotes"].get(s.id, []):
             records.append(rec(price_type, s.title, amount, "not_applicable", quality, s.id))
@@ -217,3 +228,42 @@ def find_services(req: ServicesRequest, scenario: str) -> ServicesResult:
         issues=[],
         attribution="Simulated listings. These businesses do not exist.",
     )
+
+
+# Simulated follow-up questions. Options are ordered best → worst; the chosen option's index sets the level.
+MOCK_QUESTIONS = {
+    "battery": ("How long does a full charge last with normal use?",
+                ["A full day or more", "Most of the day", "Half a day", "A few hours", "It dies without the charger"]),
+    "charging": ("What happens when you connect the charger?",
+                 ["Charges normally", "Charges slowly", "Only at a certain cable angle", "Starts, then stops", "Nothing happens"]),
+    "display": ("What do you see on the screen?",
+                ["Clear image", "A few dots", "Lines or spots, still readable", "Large dead areas", "No image"]),
+    "microphone_camera": ("How do photos from the camera look?",
+                          ["Sharp", "Slightly soft in low light", "Blurry or with spots", "One camera does not open", "No camera works"]),
+}
+DEFAULT_QUESTION = ("How often does the problem happen?",
+                    ["Never now", "Rarely", "Sometimes", "Most of the time", "Always"])
+
+
+def check_follow_up(req: CheckFollowUpRequest, targets: list[dict], round_no: int) -> tuple[list[FollowUpQuestion], list[CheckConclusion]]:
+    """Round 1 asks one simulated question per check; later rounds conclude from the chosen option."""
+    if round_no == 1:
+        questions = []
+        for t in targets:
+            text, options = MOCK_QUESTIONS.get(t["check_id"], DEFAULT_QUESTION)
+            questions.append(FollowUpQuestion(id=f"{t['check_id']}-1", check_id=t["check_id"],
+                                              question=f"{text} (simulated)", options=options))
+        return questions, []
+    answers = {a.check_id: a for r in req.rounds for a in r}
+    conclusions = []
+    for t in targets:
+        a = answers.get(t["check_id"])
+        _, options = MOCK_QUESTIONS.get(t["check_id"], DEFAULT_QUESTION)
+        level = options.index(a.answer) if a and a.answer in options else None
+        conclusions.append(CheckConclusion(
+            check_id=t["check_id"], suggested_level=level, likely_causes=["Simulated cause (not a diagnosis)"],
+            explanation="Simulated conclusion from your answer." if level is not None
+            else "Simulated: your answer does not match a level, so the level stays unknown.",
+            confidence="medium" if level is not None else "high",
+        ))
+    return [], conclusions

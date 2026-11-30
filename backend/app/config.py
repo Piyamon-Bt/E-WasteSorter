@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     max_images_per_request: int = 12
     min_image_side_px: int = 480
     api_image_max_side_px: int = 1600  # images are downscaled before being sent to the AI provider
+    # Local photo-quality models (backend/models/*.onnx, made by ml/export_onnx.py). Free: no API calls.
+    # When a model file is missing, the check falls back to a simple edge heuristic (warnings only).
+    photo_quality_models: bool = True
 
     # Per-assessment limits (kept in memory only)
     max_calls_per_assessment: int = 12
