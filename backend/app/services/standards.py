@@ -262,7 +262,7 @@ def grade(items: list[tuple[str, int, bool]], power_failed: bool, provisional_re
     elif hit := worst(lambda lvl, core: lvl >= 4):
         g, why = "D", [f"{hit[0]} is at level 4 ({LEVEL_NAMES[4]})."]
     elif hit := worst(lambda lvl, core: lvl >= 3 or (core and lvl >= 2)):
-        g, why = "C", [f"{hit[0]} is at level {hit[1]} ({LEVEL_NAMES[hit[1]]})" + (" on a core part." if hit[1] == 2 else ".")]
+        g, why = "C", [f"{hit[0]} is at level {hit[1]} ({LEVEL_NAMES[hit[1]]})" + (", and it is an important part, so it counts more." if hit[1] == 2 else ".")]
     elif hit := worst(lambda lvl, core: lvl >= 2):
         g, why = "B", [f"{hit[0]} is at level 2 ({LEVEL_NAMES[2]})."]
     else:

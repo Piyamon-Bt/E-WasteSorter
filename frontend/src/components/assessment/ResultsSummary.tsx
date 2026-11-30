@@ -19,6 +19,8 @@ import { Button } from '../ui/Button'
 import { toneClasses, type Tone } from '../../lib/tones'
 import { StatusPill } from '../ui/StatusPill'
 import { ResultsGlance } from './ResultsGlance'
+import { actionIcons, priceTypeIcons } from '../../content/icons'
+import { InfoTip } from '../ui/InfoTip'
 import { GradeCard, RepairAdviceList } from './RepairAdviceList'
 import { Notice } from '../ui/Notice'
 
@@ -53,9 +55,9 @@ function Progress({ label, done }: { label: string; done: boolean }) {
 }
 
 const financialStatus: Record<ActionOption['financial_status'], { label: string; tone: Tone }> = {
-  complete: { label: 'Evidence complete', tone: 'good' },
-  conditional: { label: 'Conditional estimate', tone: 'warn' },
-  insufficient: { label: 'Insufficient price data', tone: 'neutral' },
+  complete: { label: 'Solid estimate', tone: 'good' },
+  conditional: { label: 'Rough estimate', tone: 'warn' },
+  insufficient: { label: 'Not enough data', tone: 'neutral' },
 }
 
 const kindTone: Record<string, Tone> = {
@@ -71,10 +73,14 @@ const checkTone = (status: string): Tone =>
 function OptionCard({ option, badges }: { option: ActionOption; badges: string[] }) {
   const isSale = option.action === 'resell_as_is' || option.action === 'repair_then_resell'
   const status = financialStatus[option.financial_status]
+  const Icon = actionIcons[option.action]
   return (
     <li className={`rounded-lg border border-l-4 border-line p-5 print-break-avoid ${toneClasses[status.tone].border}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-[17px] font-semibold text-ink">{option.title}</h4>
+        <h4 className="flex items-center gap-2 text-[17px] font-semibold text-ink">
+          <Icon aria-hidden className="size-5 text-muted" />
+          {actionLabels[option.action]}
+        </h4>
         <div className="flex flex-wrap gap-1.5">
           {badges.map((b) => (
             <span key={b} className="rounded-full bg-ink px-2.5 py-0.5 text-[12px] font-medium text-white">
@@ -82,29 +88,34 @@ function OptionCard({ option, badges }: { option: ActionOption; badges: string[]
             </span>
           ))}
           <StatusPill tone={status.tone}>{status.label}</StatusPill>
+          <InfoTip term="estimate" label={status.label} />
         </div>
       </div>
       <p className="mt-1 text-[15px] text-ink">{option.summary}</p>
       {option.sale_channels.length > 0 && (
         <div className="mt-3">
-          <p className="text-[13px] tracking-[0.06em] text-muted uppercase">Sale channels (kept separate)</p>
+          <p className="text-[13px] tracking-[0.06em] text-muted uppercase">Prices found</p>
           <ul className="mt-1 space-y-0.5 text-[14px] text-ink">
-            {option.sale_channels.map((c) => (
+            {option.sale_channels.map((c) => {
+              const PIcon = priceTypeIcons[c.price_type]
+              return (
               <li key={c.price_type + c.device_state}>
-                {priceTypeLabels[c.price_type]}, {c.device_state.replaceAll('_', ' ')}: {formatMoney(c.range)}{' '}
+                <PIcon aria-hidden className="mr-1.5 inline size-3.5 align-[-2px] text-muted" />
+                {priceTypeLabels[c.price_type]} ({c.device_state.replaceAll('_', ' ')}): {formatMoney(c.range)}{' '}
                 <span className="text-muted">
                   ({c.records} record{c.records === 1 ? '' : 's'}){c.used_for_calculation ? ' · used below' : ''}
                 </span>
                 {c.note && <span className="block text-[13px] text-muted">{c.note}</span>}
               </li>
-            ))}
+              )
+            })}
           </ul>
         </div>
       )}
       <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[14px]">
         {isSale && (
           <>
-            <dt className="text-muted">Gross sale</dt>
+            <dt className="text-muted">Sale price</dt>
             <dd className="text-ink">{formatMoney(option.gross_sale)}</dd>
           </>
         )}
@@ -119,12 +130,12 @@ function OptionCard({ option, badges }: { option: ActionOption; badges: string[]
         )}
         {isSale ? (
           <>
-            <dt className="text-muted">Net proceeds</dt>
+            <dt className="flex items-center gap-1 text-muted">You keep <InfoTip term="net" label="You keep" /></dt>
             <dd className="text-[16px] font-semibold text-ink">{formatMoney(option.net_proceeds)}</dd>
           </>
         ) : option.action !== 'recycle' ? (
           <>
-            <dt className="text-muted">Avoided cost (not cash)</dt>
+            <dt className="flex items-center gap-1 text-muted">You save <InfoTip term="avoided_cost" label="You save" /></dt>
             <dd className="text-[16px] font-semibold text-ink">{formatMoney(option.avoided_cost)}</dd>
           </>
         ) : null}
@@ -132,8 +143,8 @@ function OptionCard({ option, badges }: { option: ActionOption; badges: string[]
       <p className="mt-2 text-[13px] text-muted">{option.financial_note}</p>
       {[
         ['Before you do this', option.prerequisites],
-        ['Tradeoffs', option.tradeoffs],
-        ['Uncertainty', option.uncertainty],
+        ['Keep in mind', option.tradeoffs],
+        ['Not certain', option.uncertainty],
       ].map(([title, items]) =>
         (items as string[]).length ? (
           <div key={title as string} className="mt-3">
@@ -252,10 +263,9 @@ export function ResultsSummary() {
 
       {recommendation && recommendation.repair_advice.length > 0 && (
         <section className="space-y-4" aria-label="Repair advice">
-          <Heading>Repair advice</Heading>
+          <Heading>Should you fix it?</Heading>
           <p className="text-[15px] text-muted">
-            Most important first: safety, then function, then appearance. Costs and value changes come from the local
-            price evidence below; nothing is estimated by the AI.
+            Most urgent first. Repair costs and price changes come from local shop prices, not guessed by the AI.
           </p>
           <RepairAdviceList advice={recommendation.repair_advice} />
         </section>
@@ -263,7 +273,7 @@ export function ResultsSummary() {
 
       {/* 1. Physical findings first */}
       <section className="space-y-4" aria-label="Physical findings">
-        <Heading>Physical findings</Heading>
+        <Heading>What we saw in the photos</Heading>
         <ul className="space-y-3">
           {observations.map((o) => {
             const history = followUps[o.id] ?? []
@@ -290,7 +300,7 @@ export function ResultsSummary() {
 
       {/* 2. Functional results */}
       <section className="space-y-4" aria-label="Functional results">
-        <Heading>Functional results (user-reported)</Heading>
+        <Heading>What you tested</Heading>
         {functional.data ? (
           <>
             <ul className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-[15px]">
@@ -327,7 +337,7 @@ export function ResultsSummary() {
 
       {/* 3. Prices */}
       <section className="space-y-4" aria-label="Price evidence">
-        <Heading>Local price evidence</Heading>
+        <Heading>Prices we found</Heading>
         {!prices ? (
           <p className="text-[15px] text-muted">{research.status === 'processing' ? 'Searching…' : 'Not available.'}</p>
         ) : (
@@ -346,17 +356,27 @@ export function ResultsSummary() {
                 <table className="w-full min-w-[640px] text-left text-[14px] [overflow-wrap:anywhere]">
                   <thead className="text-muted">
                     <tr>
-                      <th className="py-2 pr-3 font-normal">Type</th>
+                      <th className="py-2 pr-3 font-normal">Price type</th>
                       <th className="py-2 pr-3 font-normal">Item</th>
                       <th className="py-2 pr-3 font-normal">Price</th>
-                      <th className="py-2 pr-3 font-normal">Match</th>
+                      <th className="py-2 pr-3 font-normal">
+                        <span className="inline-flex items-center gap-1">Match <InfoTip term="match" label="Match" /></span>
+                      </th>
                       <th className="py-2 font-normal">Source</th>
                     </tr>
                   </thead>
                   <tbody>
                     {prices.records.map((r, i) => (
                       <tr key={i} className="border-t border-line align-top">
-                        <td className="py-2 pr-3">{priceTypeLabels[r.price_type]}</td>
+                        <td className="py-2 pr-3">
+                          <span className="inline-flex items-start gap-1.5">
+                            {(() => {
+                              const TIcon = priceTypeIcons[r.price_type]
+                              return <TIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted" />
+                            })()}
+                            {priceTypeLabels[r.price_type]}
+                          </span>
+                        </td>
                         <td className="py-2 pr-3">
                           {r.item}
                           <span className="block text-[12px] text-muted">
@@ -411,7 +431,7 @@ export function ResultsSummary() {
 
       {/* 4. Services */}
       <section className="space-y-4" aria-label="Local services">
-        <Heading>Nearby services</Heading>
+        <Heading>Shops near you</Heading>
         {!services ? (
           <p className="text-[15px] text-muted">{research.status === 'processing' ? 'Searching…' : 'Not available.'}</p>
         ) : (
@@ -459,7 +479,7 @@ export function ResultsSummary() {
 
       {/* 5. Options and rankings */}
       <section className="space-y-6" aria-label="Options and rankings">
-        <Heading>Options</Heading>
+        <Heading>All your options</Heading>
         {!recommendation ? (
           <p className="text-[15px] text-muted">{research.status === 'processing' ? 'Comparing…' : 'Not available.'}</p>
         ) : (
@@ -482,8 +502,8 @@ export function ResultsSummary() {
               ))}
             </ul>
             <div className="grid gap-8 sm:grid-cols-2">
-              <RankingList title="Financial value" ranking={recommendation.financial_ranking} />
-              <RankingList title="Resource use / life extension" ranking={recommendation.resource_ranking} />
+              <RankingList title="Most money" ranking={recommendation.financial_ranking} />
+              <RankingList title="Longest device life" ranking={recommendation.resource_ranking} />
             </div>
             {recommendation.rankings_differ && <p className="text-[15px] text-ink">{recommendation.rankings_differ}</p>}
             {recommendation.disposal_guidance.length > 0 && (

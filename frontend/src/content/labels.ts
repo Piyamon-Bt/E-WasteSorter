@@ -32,23 +32,27 @@ export const checkStatusLabels: Record<CheckStatus, string> = {
   blocked_by_safety: 'Stopped for safety',
 }
 
+/** Plain words first: what the number means for the user, not the trade term. */
 export const priceTypeLabels: Record<PriceType, string> = {
-  asking_price: 'Asking price (active listing)',
-  completed_sale: 'Completed sale',
-  buyback_offer: 'Buyback offer',
-  part_price: 'Part price',
-  repair_labor: 'Repair labor',
-  repair_quote: 'Repair quote (part + labor)',
-  deduction: 'Shop deduction for a defect',
+  asking_price: 'Shops sell it for',
+  completed_sale: 'Actually sold for',
+  buyback_offer: 'Shops buy it for',
+  part_price: 'Spare part costs',
+  repair_labor: 'Repair work costs',
+  repair_quote: 'Repair costs (part + work)',
+  deduction: 'Shop takes off for a defect',
 }
 
 export const actionLabels: Record<Action, string> = {
-  reuse: 'Keep using it (reuse)',
-  resell_as_is: 'Resell as-is',
-  repair_then_reuse: 'Repair, then keep using',
-  repair_then_resell: 'Repair, then resell',
+  reuse: 'Keep using it',
+  resell_as_is: 'Sell it as it is',
+  repair_then_reuse: 'Fix it and keep it',
+  repair_then_resell: 'Fix it, then sell',
   recycle: 'Recycle',
 }
+
+/** Grade names in everyday words, as buyback shops use the letters. */
+export const gradeNames: Record<Grade, string> = { A: 'Like new', B: 'Good', C: 'Fair', D: 'Poor / for parts' }
 
 export const serviceCategoryLabels = {
   repair: 'Repair',

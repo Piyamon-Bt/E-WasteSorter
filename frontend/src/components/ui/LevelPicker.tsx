@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { levelNames, levelTone } from '../../content/labels'
 import { toneClasses } from '../../lib/tones'
+import { InfoTip } from './InfoTip'
 
 interface LevelPickerProps {
   legend: string
@@ -25,7 +26,9 @@ export function LevelPicker({ legend, hint, anchors, levels = [0, 1, 2, 3, 4], v
   const shown = preview ?? value
   return (
     <fieldset className="min-w-0">
-      <legend className="mb-1 text-[15px] font-medium text-ink">{legend}</legend>
+      <legend className="mb-1 flex items-center gap-1 text-[15px] font-medium text-ink">
+        {legend} <InfoTip term="level" label="level" />
+      </legend>
       {hint && <p className="mb-2 text-[14px] text-muted">{hint}</p>}
       <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${levels.length}, minmax(0, 1fr))` }} onMouseLeave={() => setPreview(null)}>
         {levels.map((level) => {

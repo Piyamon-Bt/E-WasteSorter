@@ -481,10 +481,10 @@ def repair_advice(issues, provisional, power_failed, current: GradeResult, scena
 # ---- Recommendation ----
 
 TITLES = {
-    "reuse": "Keep using it (reuse)",
-    "resell_as_is": "Resell as-is",
-    "repair_then_reuse": "Repair, then keep using",
-    "repair_then_resell": "Repair, then resell",
+    "reuse": "Keep using it",
+    "resell_as_is": "Sell it as it is",
+    "repair_then_reuse": "Fix it and keep it",
+    "repair_then_resell": "Fix it, then sell",
     "recycle": "Recycle",
 }
 RESOURCE_ORDER = ["reuse", "repair_then_reuse", "repair_then_resell", "resell_as_is", "recycle"]

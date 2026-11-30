@@ -1,32 +1,53 @@
-import { adviceLabels, formatMoney, gradeTone, levelTone } from '../../content/labels'
+import { priorityIcons } from '../../content/icons'
+import { adviceLabels, formatMoney, gradeNames, gradeTone, levelTone } from '../../content/labels'
 import { toneClasses } from '../../lib/tones'
-import type { GradeResult, RepairAdvice } from '../../types/api'
+import type { Grade, GradeResult, RepairAdvice } from '../../types/api'
+import { InfoTip } from '../ui/InfoTip'
 import { StatusPill } from '../ui/StatusPill'
 
 const priorityLabels = { 1: 'Safety', 2: 'Function', 3: 'Appearance' } as const
 
-/** Device grade A–D and why: the most severe issue decides, as buyback shops do. */
+/** Device grade A–D in shop terms, with the problem that decided it. */
 export function GradeCard({ grade }: { grade: GradeResult }) {
-  const tone = toneClasses[gradeTone[grade.grade]]
   return (
-    <div className={`flex flex-wrap items-start gap-4 rounded-lg p-5 ${tone.tile}`}>
-      <span className={`flex size-14 shrink-0 items-center justify-center rounded-full text-[28px] font-semibold text-white ${tone.dot}`}>
-        {grade.grade}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-[17px] font-semibold text-ink">
-          Device grade {grade.grade}
-          {grade.provisional && <span className="ml-2 align-middle"><StatusPill tone="warn">Provisional</StatusPill></span>}
-        </p>
-        <p className="mt-1 text-[15px] text-ink">{grade.reasons.join(' ')}</p>
-        <p className="mt-1 text-[14px] text-muted">{grade.meaning}</p>
-        {grade.provisional && (
-          <p className="mt-1 text-[14px] text-muted">May change because: {grade.provisional_reasons.join(' ')}</p>
-        )}
+    <div className="rounded-lg border border-line p-5">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1 text-[13px] tracking-[0.06em] text-muted uppercase">
+            Condition grade <InfoTip term="grade" label="Condition grade" />
+          </p>
+          <p className="mt-1 text-[22px] font-semibold text-ink">
+            {grade.grade} · {gradeNames[grade.grade]}
+            {grade.provisional && <span className="ml-2 align-middle"><StatusPill tone="warn">May change</StatusPill></span>}
+          </p>
+          <p className="mt-1 text-[15px] text-muted">Set by: {grade.reasons.join(' ')}</p>
+        </div>
+        <ol className="flex gap-1.5" aria-label="Grade scale, best to worst">
+          {GRADES.map((g) => {
+            const current = g === grade.grade
+            return (
+              <li
+                key={g}
+                aria-current={current ? 'true' : undefined}
+                className={`flex w-16 flex-col items-center rounded-md border py-2 ${
+                  current ? `border-transparent ${toneClasses[gradeTone[g]].dot} text-white` : 'border-line text-muted'
+                }`}
+              >
+                <span className="text-[17px] leading-none font-semibold">{g}</span>
+                <span className="mt-1 text-center text-[11px] leading-tight">{gradeNames[g]}</span>
+              </li>
+            )
+          })}
+        </ol>
       </div>
+      {grade.provisional && (
+        <p className="mt-3 text-[14px] text-muted">May change because: {grade.provisional_reasons.join(' ')}</p>
+      )}
     </div>
   )
 }
+
+const GRADES: Grade[] = ['A', 'B', 'C', 'D']
 
 /** One card per issue, most important first: whether to repair, the options, and what it changes. */
 export function RepairAdviceList({ advice }: { advice: RepairAdvice[] }) {
@@ -35,9 +56,11 @@ export function RepairAdviceList({ advice }: { advice: RepairAdvice[] }) {
     <ol className="space-y-3">
       {advice.map((a) => {
         const label = adviceLabels[a.advice]
+        const PIcon = priorityIcons[a.priority]
         return (
           <li key={a.issue_id} className={`rounded-lg border border-line border-l-4 p-4 ${toneClasses[label.tone].border}`}>
             <p className="flex flex-wrap items-center gap-2">
+              <PIcon aria-hidden className="size-4 text-muted" />
               <span className="text-[12px] tracking-[0.06em] text-muted uppercase">{priorityLabels[a.priority]}</span>
               <span className="text-[16px] font-semibold text-ink">{a.target}</span>
               <StatusPill tone={label.tone}>{label.label}</StatusPill>

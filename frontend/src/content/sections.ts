@@ -83,7 +83,7 @@ export const sections: SectionConfig[] = [
     navLabel: 'Results',
     heading: 'Compare your options',
     intro:
-      'Physical findings first, then functional results, local prices and services, and two separate rankings: financial value and resource use.',
+      'What we found, what it is worth, and what we suggest you do next. Tap (?) for any term you are not sure about.',
     mediaSide: 'right',
     fullWidth: true,
   },
