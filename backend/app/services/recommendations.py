@@ -353,8 +353,10 @@ def rated_issues(snap: AssessmentSnapshot) -> tuple[list[RatedIssue], list[str],
             provisional.append(f"How badly {o.label.lower()} fails was not given.")
         detail = scale.anchors[level] if scale and level is not None else "Failed; severity not given."
         need = CHECK_NEEDS[o.check_id][0] if o.status == "fail" and o.check_id in CHECK_NEEDS else None
+        # Details from the chat with the AI make the issue specific (and the price search with it).
+        said = ("; you said: " + "; ".join(o.details[:3])) if o.details else ""
         issues.append(RatedIssue(f"check:{o.check_id}", o.label, "function", level, bool(scale and scale.core),
-                                 o.level_note or detail, need))
+                                 (o.level_note or detail) + said, need))
     if snap.functional is None:
         provisional.append("Functional checks were not recorded.")
     return issues, provisional, power_failed

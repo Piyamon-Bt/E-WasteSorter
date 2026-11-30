@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { buildIdentity, emptyFields } from '../lib/identity'
-import type { FunctionalPlan, IdentitySuggestion, PhysicalAssessment } from '../types/api'
+import type { CheckChatResult, FunctionalPlan, IdentitySuggestion, PhysicalAssessment } from '../types/api'
 import type { SlotPhoto } from '../types/assessment'
-import { assessmentReducer, createInitialState, type AssessmentState } from './assessmentReducer'
+import { assessmentReducer, createInitialState, type Action, type AssessmentState } from './assessmentReducer'
 import { selectCompleted, selectMissingSlots, selectReviews, selectSnapshot, selectUnreviewed } from './selectors'
 
 const photo = (slot: string): SlotPhoto => ({ id: `p-${slot}`, file: {} as File, url: `blob:${slot}`, slot, width: 800, height: 600, preview: true })
@@ -133,45 +133,48 @@ describe('levels and follow-up questions', () => {
     expect(s.checkAnswers.battery.measurements).toEqual({})
   })
 
-  it('turns answered questions into a round and keeps conclusions when a level is applied', () => {
+  const reply = (seq: number, over: Partial<CheckChatResult> = {}): Action => ({
+    type: 'chat/success',
+    key: 0,
+    checkId: 'battery',
+    seq,
+    result: { reply: 'How long does it last?', quick_replies: ['A day', 'Hours'], done: false, summary: null, turn: 1, source: 'simulated', model: null, ...over },
+  })
+
+  it('keeps the chat history and applies the summary with its details', () => {
     let s = ready()
-    s = assessmentReducer(s, { type: 'checkFollowUp/start' })
-    s = assessmentReducer(s, {
-      type: 'checkFollowUp/success',
-      key: s.inputKey,
-      result: { round: 1, questions: [{ id: 'battery-1', check_id: 'battery', question: 'How long?', options: ['Day', 'Hours'], allow_other: true }], conclusions: [], done: false, source: 'simulated', model: null },
-    })
-    s = assessmentReducer(s, { type: 'checkFollowUp/answer', questionId: 'battery-1', answer: 'Hours' })
-    s = assessmentReducer(s, {
-      type: 'checkFollowUp/success',
-      key: s.inputKey,
-      result: { round: 2, questions: [], conclusions: [{ check_id: 'battery', suggested_level: 3, likely_causes: [], explanation: '', confidence: 'medium' }], done: true, source: 'simulated', model: null },
-    })
-    expect(s.checkFollowUp.rounds).toEqual([[{ question_id: 'battery-1', check_id: 'battery', question: 'How long?', answer: 'Hours' }]])
-    s = assessmentReducer(s, { type: 'checks/applyConclusion', checkId: 'battery', level: 3 })
-    expect(s.checkAnswers.battery).toMatchObject({ answer: 'fail', level: 3, level_source: 'follow_up' })
-    expect(s.checkFollowUp.conclusions).toHaveLength(1)
-    s = assessmentReducer(s, { type: 'checks/applyConclusion', checkId: 'battery', level: 1 })
+    s = assessmentReducer(s, { type: 'chat/send', checkId: 'battery', text: null })
+    s = assessmentReducer(s, { ...reply(1), key: s.inputKey } as Action)
+    expect(s.checkChats.battery.quickReplies).toEqual(['A day', 'Hours'])
+    s = assessmentReducer(s, { type: 'chat/send', checkId: 'battery', text: 'Hours' })
+    const summary = { suggested_level: 3, details: ['Lasts a few hours'], likely_causes: [], explanation: '', confidence: 'medium' as const }
+    s = assessmentReducer(s, { ...reply(2, { reply: 'Thanks', quick_replies: [], done: true, summary }), key: s.inputKey } as Action)
+    expect(s.checkChats.battery.messages.map((m) => m.role)).toEqual(['assistant', 'user', 'assistant'])
+    s = assessmentReducer(s, { type: 'chat/apply', checkId: 'battery' })
+    expect(s.checkAnswers.battery).toMatchObject({ answer: 'fail', level: 3, level_source: 'follow_up', details: ['Lasts a few hours'] })
+    expect(s.checkChats.battery.summary).not.toBeNull()
+  })
+
+  it('a minor level from the chat counts as a pass', () => {
+    let s = ready()
+    s = assessmentReducer(s, { type: 'chat/send', checkId: 'battery', text: 'fine' })
+    const summary = { suggested_level: 1, details: [], likely_causes: [], explanation: '', confidence: 'medium' as const }
+    s = assessmentReducer(s, { ...reply(1, { done: true, summary }), key: s.inputKey } as Action)
+    s = assessmentReducer(s, { type: 'chat/apply', checkId: 'battery' })
     expect(s.checkAnswers.battery).toMatchObject({ answer: 'pass', level: 1 })
   })
 
-  it('a new answer clears follow-up questions and a pass clears the level', () => {
-    let s = assessmentReducer(ready(), { type: 'checks/level', checkId: 'battery', level: 2 })
-    s = assessmentReducer(s, { type: 'checkFollowUp/answer', questionId: 'q', answer: 'a' })
-    s = assessmentReducer(s, { type: 'checks/answer', checkId: 'battery', answer: 'pass' })
-    expect(s.checkAnswers.battery.level).toBeNull()
-    expect(s.checkFollowUp.answers).toEqual({})
+  it('ignores a reply to an older message', () => {
+    let s = ready()
+    s = assessmentReducer(s, { type: 'chat/send', checkId: 'battery', text: 'first' })
+    s = assessmentReducer(s, { type: 'chat/send', checkId: 'battery', text: 'second' })
+    s = assessmentReducer(s, { ...reply(1), key: s.inputKey } as Action)
+    expect(s.checkChats.battery.status).toBe('processing')
   })
 
-  it('ignores a stale follow-up response', () => {
-    let s = ready()
-    const key = s.inputKey
-    s = assessmentReducer(s, { type: 'checks/answer', checkId: 'sound', answer: 'unsure' })
-    s = assessmentReducer(s, {
-      type: 'checkFollowUp/success',
-      key,
-      result: { round: 1, questions: [], conclusions: [], done: true, source: 'simulated', model: null },
-    })
-    expect(s.checkFollowUp.status).toBe('idle')
+  it('a pass clears the level', () => {
+    let s = assessmentReducer(ready(), { type: 'checks/level', checkId: 'battery', level: 2 })
+    s = assessmentReducer(s, { type: 'checks/answer', checkId: 'battery', answer: 'pass' })
+    expect(s.checkAnswers.battery.level).toBeNull()
   })
 })

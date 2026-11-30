@@ -31,9 +31,9 @@ interface AssessmentActions {
   setAccessoryCheck(checkId: string, accessory: AccessoryCheck): void
   setCheckLevel(checkId: string, level: number | null): void
   setMeasurement(checkId: string, measureId: string, value: number | null): void
-  answerFollowUp(questionId: string, answer: string): void
-  requestCheckFollowUp(): void
-  applyConclusion(checkId: string, level: number): void
+  /** Sends a message in the chat about one check (null text starts the chat), or asks to wrap up. */
+  sendChat(checkId: string, text: string | null, finish?: boolean): void
+  applyChatSummary(checkId: string): void
   submitChecks(): void
   setIdentity(identity: ConfirmedIdentity): void
   setLocation(location: LocationState): void
@@ -211,36 +211,34 @@ export function AssessmentProvider({ children }: { children: ReactNode }) {
       setMeasurement(checkId, measureId, value) {
         dispatch({ type: 'checks/measure', checkId, measureId, value })
       },
-      answerFollowUp(questionId, answer) {
-        dispatch({ type: 'checkFollowUp/answer', questionId, answer })
-      },
-      requestCheckFollowUp() {
+      sendChat(checkId, text, finish = false) {
         const s = stateRef.current
-        if (!s.deviceType || !s.analysis.data || s.checkFollowUp.status === 'processing') return
-        const f = s.checkFollowUp
-        const pending = f.questions
-          .filter((q) => f.answers[q.id])
-          .map((q) => ({ question_id: q.id, check_id: q.check_id, question: q.question, answer: f.answers[q.id] }))
-        const responses = Object.entries(s.checkAnswers).map(([check_id, ans]) => ({ check_id, ...ans }))
-        dispatch({ type: 'checkFollowUp/start' })
-        const key = stateRef.current.inputKey
+        if (!s.deviceType || !s.analysis.data || s.checkChats[checkId]?.status === 'processing') return
+        dispatch({ type: 'chat/send', checkId, text })
+        const after = stateRef.current
+        const chat = after.checkChats[checkId]
+        const answer = after.checkAnswers[checkId]
+        const key = after.inputKey
+        const seq = chat.seq
         api
-          .checkFollowUp(
+          .checkChat(
             {
               device_type: s.deviceType,
-              identity_label: null,
-              observations: selectEffectiveObservations(s).filter((o) => !o.withdrawn).map((o) => o.current),
-              reviews: selectReviews(s),
-              responses,
-              rounds: pending.length ? [...f.rounds, pending] : f.rounds,
+              check_id: checkId,
+              answer: answer?.answer ?? null,
+              measurements: answer?.measurements ?? {},
+              messages: chat.messages,
+              finish,
+              observations: selectEffectiveObservations(after).filter((o) => !o.withdrawn).map((o) => o.current),
+              reviews: selectReviews(after),
             },
             ctx(),
           )
-          .then((result) => dispatch({ type: 'checkFollowUp/success', key, result }))
-          .catch((err: unknown) => dispatch({ type: 'checkFollowUp/failure', key, error: message(err) }))
+          .then((result) => dispatch({ type: 'chat/success', key, checkId, seq, result }))
+          .catch((err: unknown) => dispatch({ type: 'chat/failure', key, checkId, seq, error: message(err) }))
       },
-      applyConclusion(checkId, level) {
-        dispatch({ type: 'checks/applyConclusion', checkId, level })
+      applyChatSummary(checkId) {
+        dispatch({ type: 'chat/apply', checkId })
       },
       submitChecks() {
         const s = stateRef.current

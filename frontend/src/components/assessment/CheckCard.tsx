@@ -22,6 +22,7 @@ import { useAssessment } from '../../state/AssessmentContext'
 import type { AccessoryCheck, CheckAnswer, CheckDefinition } from '../../types/api'
 import { ChoiceGroup } from '../ui/ChoiceGroup'
 import { LevelPicker } from '../ui/LevelPicker'
+import { CheckChat } from './CheckChat'
 import { MeasureInput } from './MeasureInput'
 
 const checkIcons: Record<string, LucideIcon> = {
@@ -141,17 +142,7 @@ export function CheckCard({ check, unavailable }: { check: CheckDefinition; unav
             </div>
           )}
 
-          {(answer?.answer === 'fail' || answer?.answer === 'unsure') && (
-            <label className="block text-[14px] text-muted">
-              What happened? (optional)
-              <input
-                value={answer.note}
-                maxLength={500}
-                onChange={(e) => actions.setCheckNote(check.id, e.target.value)}
-                className="mt-1 min-h-11 w-full rounded-md border border-line px-3 text-[15px] text-ink"
-              />
-            </label>
-          )}
+          <CheckChat check={check} />
         </div>
       )}
     </li>

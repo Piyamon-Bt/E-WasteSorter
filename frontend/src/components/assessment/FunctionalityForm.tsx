@@ -7,7 +7,6 @@ import type { CheckStatus } from '../../types/api'
 import { Button } from '../ui/Button'
 import { Notice } from '../ui/Notice'
 import { StatusPill } from '../ui/StatusPill'
-import { CheckFollowUpPanel } from './CheckFollowUpPanel'
 import { CheckCard } from './CheckCard'
 
 const statusTone: Partial<Record<CheckStatus, Tone>> = { pass: 'good', fail: 'bad', unsure: 'warn', unable: 'neutral' }
@@ -89,7 +88,6 @@ export function FunctionalityForm() {
         ))}
       </ul>
 
-      {!powerFailed && <CheckFollowUpPanel checks={checks} />}
 
       <div className="space-y-3">
         <Button onClick={actions.submitChecks} disabled={functional.status === 'processing'}>

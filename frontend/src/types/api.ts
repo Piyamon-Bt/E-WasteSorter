@@ -183,6 +183,7 @@ export interface CheckResponse {
   level?: number | null
   level_source?: LevelSource | null
   measurements?: Record<string, number>
+  details?: string[]
 }
 
 export interface CheckOutcome {
@@ -195,6 +196,7 @@ export interface CheckOutcome {
   level_source: LevelSource | null
   level_note: string
   measurements: Record<string, number>
+  details: string[]
 }
 
 export interface FunctionalEvaluation {
@@ -206,36 +208,27 @@ export interface FunctionalEvaluation {
   disclaimer: string
 }
 
-// ---- AI follow-up questions for Fail / Unsure / Unable checks ----
+// ---- Chat with the AI about one check ----
 
-export interface FollowUpQuestion {
-  id: string
-  check_id: string
-  question: string
-  options: string[]
-  allow_other: boolean
+export interface ChatMessage {
+  role: 'assistant' | 'user'
+  text: string
 }
 
-export interface FollowUpAnswer {
-  question_id: string
-  check_id: string
-  question: string
-  answer: string
-}
-
-export interface CheckConclusion {
-  check_id: string
+export interface CheckSummary {
   suggested_level: number | null
+  details: string[]
   likely_causes: string[]
   explanation: string
   confidence: 'low' | 'medium' | 'high'
 }
 
-export interface CheckFollowUpResult {
-  round: number
-  questions: FollowUpQuestion[]
-  conclusions: CheckConclusion[]
+export interface CheckChatResult {
+  reply: string
+  quick_replies: string[]
   done: boolean
+  summary: CheckSummary | null
+  turn: number
   source: ResultSource
   model: string | null
 }

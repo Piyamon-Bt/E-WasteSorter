@@ -1,12 +1,11 @@
 import type {
   AccessoryCheck,
   CheckAnswer,
-  CheckConclusion,
-  CheckFollowUpResult,
+  ChatMessage,
+  CheckChatResult,
+  CheckSummary,
   ConfirmedIdentity,
   DeviceType,
-  FollowUpAnswer,
-  FollowUpQuestion,
   FollowUpResult,
   FunctionalEvaluation,
   FunctionalPlan,
@@ -40,18 +39,21 @@ export interface CheckAnswerDraft {
   level?: number | null
   level_source?: LevelSource | null
   measurements?: Record<string, number>
+  /** Details from the chat with the AI, once the user applies its summary. */
+  details?: string[]
 }
 
-/** AI follow-up questions for checks answered Fail / Unsure / Unable, and the user's answers. */
-export interface CheckFollowUpState {
+/** The chat with the AI about one check: messages, the latest quick replies and the final summary. */
+export interface CheckChatState {
   status: AsyncStatus
-  rounds: FollowUpAnswer[][]
-  questions: FollowUpQuestion[]
-  answers: Record<string, string>
-  conclusions: CheckConclusion[]
+  messages: ChatMessage[]
+  quickReplies: string[]
+  summary: CheckSummary | null
   done: boolean
-  source: CheckFollowUpResult['source'] | null
+  source: CheckChatResult['source'] | null
   error: string | null
+  /** Only the latest request's reply is applied. */
+  seq: number
 }
 
 export interface ResearchState {
@@ -75,7 +77,7 @@ export interface AssessmentState {
   reviewConfirmed: boolean
   plan: Remote<FunctionalPlan>
   checkAnswers: Record<string, CheckAnswerDraft>
-  checkFollowUp: CheckFollowUpState
+  checkChats: Record<string, CheckChatState>
   functional: Remote<FunctionalEvaluation>
   identity: ConfirmedIdentity | null
   location: LocationState | null
@@ -88,8 +90,8 @@ export interface AssessmentState {
 }
 
 const idle = <T>(): Remote<T> => ({ status: 'idle', data: null, error: null })
-export const idleCheckFollowUp: CheckFollowUpState = {
-  status: 'idle', rounds: [], questions: [], answers: {}, conclusions: [], done: false, source: null, error: null,
+export const idleChat: CheckChatState = {
+  status: 'idle', messages: [], quickReplies: [], summary: null, done: false, source: null, error: null, seq: 0,
 }
 const idleResearch: ResearchState = { status: 'idle', prices: null, services: null, recommendation: null, error: null }
 
@@ -112,7 +114,7 @@ export function createInitialState(mockScenario: string | null = null): Assessme
     reviewConfirmed: false,
     plan: idle(),
     checkAnswers: {},
-    checkFollowUp: idleCheckFollowUp,
+    checkChats: {},
     functional: idle(),
     identity: null,
     location: null,
@@ -157,11 +159,10 @@ export type Action =
   | { type: 'checks/accessory'; checkId: string; accessory: AccessoryCheck }
   | { type: 'checks/level'; checkId: string; level: number | null }
   | { type: 'checks/measure'; checkId: string; measureId: string; value: number | null }
-  | { type: 'checks/applyConclusion'; checkId: string; level: number }
-  | { type: 'checkFollowUp/start' }
-  | { type: 'checkFollowUp/success'; key: number; result: CheckFollowUpResult }
-  | { type: 'checkFollowUp/failure'; key: number; error: string }
-  | { type: 'checkFollowUp/answer'; questionId: string; answer: string }
+  | { type: 'chat/send'; checkId: string; text: string | null }
+  | { type: 'chat/success'; key: number; checkId: string; seq: number; result: CheckChatResult }
+  | { type: 'chat/failure'; key: number; checkId: string; seq: number; error: string }
+  | { type: 'chat/apply'; checkId: string }
   | { type: 'photos/check'; id: string; check: NonNullable<SlotPhoto['check']> }
   | { type: 'functional/start' }
   | { type: 'functional/success'; key: number; result: FunctionalEvaluation }
@@ -185,7 +186,7 @@ function invalidate(state: AssessmentState, stage: Stage): AssessmentState {
   if (stage === 'functional') return next
   next.plan = idle()
   next.reviewConfirmed = false
-  next.checkFollowUp = idleCheckFollowUp
+  next.checkChats = {}
   if (stage === 'review') return next
   return {
     ...next,
@@ -282,10 +283,10 @@ export function assessmentReducer(state: AssessmentState, action: Action): Asses
       return { ...state, plan: { status: 'failed', data: null, error: action.error } }
 
     case 'checks/answer': {
-      // A pass clears any level; a new answer means the old follow-up questions no longer apply.
+      // A pass clears any level; the chat stays and sees the new answer on its next reply.
       const patch: Partial<CheckAnswerDraft> = { answer: action.answer }
       if (action.answer === 'pass') Object.assign(patch, { level: null, level_source: null })
-      return { ...withCheck(state, action.checkId, patch), checkFollowUp: idleCheckFollowUp }
+      return withCheck(state, action.checkId, patch)
     }
     case 'checks/note': {
       const current = state.checkAnswers[action.checkId] ?? { answer: null, note: '' }
@@ -309,49 +310,55 @@ export function assessmentReducer(state: AssessmentState, action: Action): Asses
       const measurements = action.value === null ? rest : { ...rest, [action.measureId]: action.value }
       return withCheck(state, action.checkId, { measurements })
     }
-    case 'checks/applyConclusion': {
-      // Accepting the suggested level turns Unsure/Unable into a rated answer; the follow-up history stays.
+    case 'chat/send': {
+      const chat = state.checkChats[action.checkId] ?? idleChat
+      const messages = action.text ? [...chat.messages, { role: 'user' as const, text: action.text }] : chat.messages
+      return {
+        ...state,
+        checkChats: { ...state.checkChats, [action.checkId]: { ...chat, messages, quickReplies: [], status: 'processing', error: null, seq: chat.seq + 1 } },
+      }
+    }
+    case 'chat/success': {
+      const chat = state.checkChats[action.checkId]
+      if (action.key !== state.inputKey || !chat || action.seq !== chat.seq) return state
+      const r = action.result
+      return {
+        ...state,
+        checkChats: {
+          ...state.checkChats,
+          [action.checkId]: {
+            ...chat,
+            status: 'complete',
+            messages: [...chat.messages, { role: 'assistant', text: r.reply }],
+            quickReplies: r.quick_replies,
+            summary: r.summary ?? chat.summary,
+            done: r.done,
+            source: r.source,
+          },
+        },
+      }
+    }
+    case 'chat/failure': {
+      const chat = state.checkChats[action.checkId]
+      if (action.key !== state.inputKey || !chat || action.seq !== chat.seq) return state
+      return { ...state, checkChats: { ...state.checkChats, [action.checkId]: { ...chat, status: 'failed', error: action.error } } }
+    }
+    case 'chat/apply': {
+      // Accepting the summary: level 0–1 still works, 2+ is a fault; the details travel with the answer.
+      const summary = state.checkChats[action.checkId]?.summary
+      if (!summary) return state
       const current = state.checkAnswers[action.checkId] ?? { answer: null, note: '' }
+      const level = summary.suggested_level
+      const answer = level === null ? current.answer : level <= 1 ? 'pass' : 'fail'
       return {
         ...invalidate(state, 'functional'),
+        checkChats: state.checkChats,
         checkAnswers: {
           ...state.checkAnswers,
-          // Level 0–1 still works (a minor issue at most); 2 or more counts as a fault, as with measurements.
-          [action.checkId]: { ...current, answer: action.level <= 1 ? 'pass' : 'fail', level: action.level, level_source: 'follow_up' },
+          [action.checkId]: { ...current, answer, level: level ?? current.level, level_source: level === null ? current.level_source : 'follow_up', details: summary.details },
         },
       }
     }
-    case 'checkFollowUp/start':
-      return { ...state, checkFollowUp: { ...state.checkFollowUp, status: 'processing', error: null } }
-    case 'checkFollowUp/success': {
-      if (action.key !== state.inputKey) return state
-      const f = state.checkFollowUp
-      // The questions just answered become a finished round.
-      const answered = f.questions
-        .filter((q) => f.answers[q.id])
-        .map((q) => ({ question_id: q.id, check_id: q.check_id, question: q.question, answer: f.answers[q.id] }))
-      return {
-        ...state,
-        checkFollowUp: {
-          status: 'complete',
-          rounds: answered.length ? [...f.rounds, answered] : f.rounds,
-          questions: action.result.questions,
-          answers: {},
-          conclusions: action.result.conclusions.length ? action.result.conclusions : f.conclusions,
-          done: action.result.done,
-          source: action.result.source,
-          error: null,
-        },
-      }
-    }
-    case 'checkFollowUp/failure':
-      if (action.key !== state.inputKey) return state
-      return { ...state, checkFollowUp: { ...state.checkFollowUp, status: 'failed', error: action.error } }
-    case 'checkFollowUp/answer':
-      return {
-        ...state,
-        checkFollowUp: { ...state.checkFollowUp, answers: { ...state.checkFollowUp.answers, [action.questionId]: action.answer } },
-      }
     case 'photos/check':
       return { ...state, photos: state.photos.map((p) => (p.id === action.id ? { ...p, check: action.check } : p)) }
 

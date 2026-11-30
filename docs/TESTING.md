@@ -3,8 +3,8 @@
 ## Automated
 
 ```bash
-cd backend && .venv/bin/python -m pytest -q        # 142 tests, mock providers and fake clients only
-cd frontend && npm test                             # 38 tests: reducer, selectors, follow-up history, levels and follow-up questions, identity rules, photo formats
+cd backend && .venv/bin/python -m pytest -q        # 155 tests, mock providers and fake clients only
+cd frontend && npm test                             # 41 tests: reducer, selectors, follow-up history, levels and the check chat, measurement validation, identity rules, photo formats
 cd frontend && npm run typecheck && npm run lint && npm run build
 ```
 
@@ -42,7 +42,7 @@ Backend tests never call real services. Live-mode behavior is tested with fake O
 | Budget and per-assessment limits, retries budgeted | `test_budget_limit_stops_calls_before_spending`, `test_per_assessment_call_limit`, `test_timeouts_are_retried_within_budget`, `test_usage.py` |
 | Zero paid calls in mock mode | `test_mock_mode_never_builds_live_providers` |
 | No silent live fallback | `test_live_without_keys_gives_actionable_error_not_mock` |
-| Severity 0–4, measurements, check levels, follow-up questions, grade, grade-based prices, deductions, repair advice, split identity candidates | `test_severity_and_grade.py` (incl. `test_more_and_worse_faults_lower_the_as_is_price` for the "all pass vs several fails gave the same price" report, and `test_top_condition_price_labelled_damaged_is_not_used_for_a_faulty_device`) |
+| Severity 0–4, measurements, check levels, the chat per check (turn limit, summary, details into price issues), grade, grade-based prices, deductions, repair advice, split identity candidates | `test_severity_and_grade.py` (incl. `test_more_and_worse_faults_lower_the_as_is_price` for the "all pass vs several fails gave the same price" report, and `test_top_condition_price_labelled_damaged_is_not_used_for_a_faulty_device`) |
 | Photo quality: sharpness bands, framing, cover, fallback, preprocessing matches training | `test_photo_quality.py` (fake ONNX sessions; tests run with `PHOTO_QUALITY_MODELS=false`) |
 | Reload clears assessment; ledger retained | frontend `reset` test, `test_ledger_persists_across_restarts_and_holds_metadata_only`, `test_backend_stores_no_assessment_state` |
 

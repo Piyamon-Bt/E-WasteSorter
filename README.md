@@ -5,7 +5,7 @@ A localhost web prototype that assesses **one laptop or mobile phone** from phot
 It runs in two modes:
 
 - **Mock mode** (default): no API keys and zero paid calls. Results are clearly labelled simulated fixtures.
-- **Live mode**: OpenAI Responses API (`gpt-6.1-terra`) for image assessment, check follow-up questions and web-search price research, plus Google Places API (New) for nearby services. Needs your own keys and billing.
+- **Live mode**: OpenAI Responses API (`gpt-6.1-terra`) for image assessment, a chat per functional check and web-search price research, plus Google Places API (New) for nearby services. Needs your own keys and billing.
 - **Shared severity scale (0–4)** for damage and functions, standard measurements (battery health…), device grade A–D, grade-based prices with shop deductions, and ordered repair advice.
 - **Local photo checks** (free, no API): a trained sharpness model and a pretrained device detector ask for a retake before analysis.
 

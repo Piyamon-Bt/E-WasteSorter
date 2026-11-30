@@ -5,8 +5,8 @@ from ..config import Settings, get_settings
 from ..providers.errors import ProviderError
 from ..schemas.common import DeviceType
 from ..schemas.functional import (
-    CheckFollowUpRequest,
-    CheckFollowUpResult,
+    CheckChatRequest,
+    CheckChatResult,
     EvaluateRequest,
     FunctionalEvaluation,
     FunctionalPlan,
@@ -20,7 +20,7 @@ from ..schemas.physical import (
     PhysicalAssessment,
     UserResponse,
 )
-from ..services import check_follow_ups, functional_checks, image_assessment
+from ..services import check_chat, functional_checks, image_assessment
 from ..services.image_assessment import UploadedImage
 
 router = APIRouter(prefix="/api", tags=["assessment"])
@@ -163,14 +163,16 @@ def check_evaluate(req: EvaluateRequest):
     return functional_checks.evaluate(req.device_type, req.observations, req.reviews, req.responses)
 
 
-@router.post("/checks/follow-up", response_model=CheckFollowUpResult)
-def check_follow_up(
-    req: CheckFollowUpRequest,
+@router.post("/checks/chat", response_model=CheckChatResult)
+def check_chat_reply(
+    req: CheckChatRequest,
     x_assessment_id: str = Header(..., min_length=8, max_length=64),
     x_mock_scenario: str | None = Header(None),
 ):
-    """Follow-up questions (and suggested levels) for checks answered Fail, Unsure or Unable to test."""
+    """One AI reply in the chat about a functional check (a question, or the final summary)."""
     try:
-        return check_follow_ups.follow_up(get_settings(), x_assessment_id, req, x_mock_scenario)
+        return check_chat.chat(get_settings(), x_assessment_id, req, x_mock_scenario)
+    except check_chat.UnknownCheck as exc:
+        raise HTTPException(422, {"message": str(exc)}) from exc
     except ProviderError as exc:
-        raise _provider_http_error(exc, "check_follow_up") from exc
+        raise _provider_http_error(exc, "check_chat") from exc

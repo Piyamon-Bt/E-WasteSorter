@@ -75,19 +75,19 @@ Returns `safety` (`blocked`, `risks[]` with `confirmed_by_user`|`unresolved`|`cl
 
 ## POST /api/checks/evaluate
 
-The same body plus `responses: [{"check_id":"power_on","answer":"pass|fail|unsure|unable|null","note":"","accessory_check":null}]`. `accessory_check` applies to `charging` only: `known_working` or `unverified`. Each response may also carry `level` (0–4), `level_source` (`user`|`measurement`|`follow_up`) and `measurements` (e.g. `{"battery_health_pct": 76}`). A measurement sets the level; at level 2 or more it counts as a fault even if the answer was Pass. Values outside the valid range (for example battery health above 100% or below 1%, negative counts, fractional counts) are ignored and reported in `clarifications`, so the result stays incomplete until fixed. Returns `outcomes[]` (`status` adds `not_answered`, `unavailable_power_failed`, `blocked_by_safety`; plus `level`, `level_source`, `level_note`, `measurements`), `clarifications`, `conditional_findings`, `complete`, `disclaimer`.
+The same body plus `responses: [{"check_id":"power_on","answer":"pass|fail|unsure|unable|null","note":"","accessory_check":null}]`. `accessory_check` applies to `charging` only: `known_working` or `unverified`. Each response may also carry `level` (0–4), `level_source` (`user`|`measurement`|`follow_up`), `details` (from the chat) and `measurements` (e.g. `{"battery_health_pct": 76}`). A measurement sets the level; at level 2 or more it counts as a fault even if the answer was Pass. Values outside the valid range (for example battery health above 100% or below 1%, negative counts, fractional counts) are ignored and reported in `clarifications`, so the result stays incomplete until fixed. Returns `outcomes[]` (`status` adds `not_answered`, `unavailable_power_failed`, `blocked_by_safety`; plus `level`, `level_source`, `level_note`, `measurements`), `clarifications`, `conditional_findings`, `complete`, `disclaimer`.
 
-## POST /api/checks/follow-up
+## POST /api/checks/chat
 
-AI follow-up questions for checks answered Fail, Unsure or Unable to test (headers `X-Assessment-Id`, optional `X-Mock-Scenario`).
+A short chat with the AI about one functional check, so the user can describe details beyond Pass / Fail (headers `X-Assessment-Id`, optional `X-Mock-Scenario`).
 
 ```json
-{"device_type":"mobile","observations":[...],"reviews":[...],
- "responses":[{"check_id":"battery","answer":"fail","note":""}],
- "rounds":[[{"question_id":"battery-1","check_id":"battery","question":"…","answer":"Half a day"}]]}
+{"device_type":"mobile","check_id":"sound","answer":"fail","measurements":{},
+ "messages":[{"role":"assistant","text":"When does the sound crackle?"},{"role":"user","text":"Above half volume"}],
+ "finish":false,"observations":[...],"reviews":[...]}
 ```
 
-Returns `round`, `questions[]` (`id`, `check_id`, `question`, `options` (2–5, best to worst), `allow_other`), `conclusions[]` (`check_id`, `suggested_level` 0–4 or null, `likely_causes` (possibilities, not a diagnosis), `explanation`, `confidence`), `done`, `source`. At most 3 questions per check and 2 question rounds; the third call returns conclusions only. Nothing is asked while a safety risk is open. One OpenAI call per round in live mode (budgeted like every call).
+Returns `reply` (one short question, or a closing sentence), `quick_replies` (2–5 tap answers, best to worst), `done`, `summary` (when done: `suggested_level` 0–4 or null, `details` (facts the user gave), `likely_causes` (possibilities, not a diagnosis), `explanation`, `confidence`), `turn`, `source`. At most 4 AI replies per check; the 4th, or `finish: true`, always returns a summary. Nothing is asked while a safety risk is open. Messages are limited to 500 characters. One OpenAI call per reply in live mode (budgeted). The user applies a summary, which sends `level`, `level_source: "follow_up"` and `details` with the check response; details then appear in the outcome, the price search issue and the report.
 
 ## POST /api/grade
 

@@ -31,7 +31,7 @@ from ..schemas.physical import (
     RiskType,
     Uncertainty,
 )
-from ..schemas.functional import MAX_FOLLOW_UP_ROUNDS, CheckFollowUpRequest
+from ..schemas.functional import CheckChatRequest, CheckDefinition
 from ..schemas.standards import Level, PartCategory
 from ..services.standards import GRADE_MEANING, LEVEL_NAMES, PART_SCALES
 from ..services.usage_tracking import BudgetExceeded, UsageTracker
@@ -82,18 +82,20 @@ Return outcome:
 For a suspected safety risk, only use not_supported when the new photos clearly show the area is normal; otherwise use unresolved or upheld.
 {SAFETY_RULES}"""
 
-CHECK_FOLLOW_UP_INSTRUCTIONS = f"""You help a user describe how badly a function of their {{device}} is failing, so its condition can be rated
-on a shared 0–4 scale. The user answered some basic checks with Fail, Unsure or Unable to test.
-For each such check you may ask up to 3 short multiple-choice questions that separate the levels or the likely causes.
+CHECK_CHAT_INSTRUCTIONS = f"""You chat with a non-expert user about one function of their {{device}} ("{{check}}"), to learn how well it
+really works so it can be rated on a shared 0–4 scale and priced. The user already gave a quick answer (Pass, Fail,
+Unsure or Unable to test) and may have typed details. Speak plainly, warmly and briefly.
 Rules:
-- Questions must be safe and need no tools: never ask the user to open the device, charge or power on a device with a
-  suspected safety risk, or stress-test it. Prefer observations the user can make in under a minute.
-- Give 2–5 answer options per question, mutually exclusive, ordered from best to worst condition. Do not add an "Other" option;
-  the app adds it.
-- Use the check's 0–4 anchors below. When the answers so far are enough, return a conclusion instead of more questions:
-  suggested_level (or null if still unknown), likely_causes (possibilities, never a diagnosis), a short explanation and confidence.
-- {{round_rule}}
-- Each question id must be unique, e.g. "battery-1".
+- Ask ONE short question per reply (at most two sentences). Offer 2–5 quick_replies the user can tap: short, mutually
+  exclusive, best to worst condition. Do not add "Other"; the user can always type.
+- Learn what matters for value and repair: what exactly happens, how often, where (which area, keys, camera), since when,
+  and whether it followed a drop or liquid. If the quick answer was Pass, ask at most one question about small flaws.
+- Questions must be safe and need no tools: never ask the user to open the device, and never ask them to power on or
+  charge a device that may have a swollen battery or liquid damage.
+- When you know enough, or when told this is the final reply, set done=true and give a summary: suggested_level using the
+  anchors below (null if still unclear), details (short facts the user gave, in their meaning, no guesses), likely_causes
+  (possibilities, never a diagnosis), a one-sentence explanation and confidence. Otherwise summary=null.
+- In the final reply, reply is a short closing sentence and quick_replies is empty.
 {SAFETY_RULES}"""
 
 PRICE_INSTRUCTIONS = f"""You research second-hand and repair prices for one device in a single country, using web search.
@@ -160,24 +162,19 @@ class LLMFollowUp(BaseModel):
     explanation: str
 
 
-class _LLMQuestion(BaseModel):
-    id: str
-    check_id: str
-    question: str
-    options: list[str]
-
-
-class _LLMConclusion(BaseModel):
-    check_id: str
+class _LLMCheckSummary(BaseModel):
     suggested_level: Level | None
+    details: list[str]
     likely_causes: list[str]
     explanation: str
     confidence: Uncertainty
 
 
-class LLMCheckFollowUp(BaseModel):
-    questions: list[_LLMQuestion]
-    conclusions: list[_LLMConclusion]
+class LLMCheckChat(BaseModel):
+    reply: str
+    quick_replies: list[str]
+    done: bool
+    summary: _LLMCheckSummary | None
 
 
 class _LLMPriceRecord(BaseModel):
@@ -450,38 +447,39 @@ class OpenAIProvider:
             raise ProviderError("invalid_response", "The AI provider returned an unusable follow-up result.")
         return parsed
 
-    # ---- Follow-up questions for failed or unknown checks ----
+    # ---- Chat about one check ----
 
-    def check_follow_up(self, assessment_id: str, req: CheckFollowUpRequest, targets: list[dict], round_no: int) -> LLMCheckFollowUp:
+    def check_chat(self, assessment_id: str, req: CheckChatRequest, check: CheckDefinition, final: bool) -> LLMCheckChat:
         brief = {
             "device_type": req.device_type,
             "model": req.identity_label,
-            "checks_to_clarify": targets,
+            "check": {"id": check.id, "label": check.label, "how_it_was_tested": check.instructions,
+                      "level_anchors": {str(i): a for i, a in enumerate(check.anchors)}},
+            "quick_answer": req.answer,
+            "measurements": req.measurements,
             "visible_condition": [f"{o.kind}: {o.part} (level {o.severity})" for o in req.observations if o.kind != "unassessable"],
-            "earlier_rounds": [[a.model_dump() for a in r] for r in req.rounds],
+            "final_reply": final,
         }
+        conversation = [{"role": m.role, "content": m.text} for m in req.messages]
         response = self._call(
             assessment_id,
-            "check_follow_up",
-            est_input=2500,
+            "check_chat",
+            est_input=2000 + 150 * len(req.messages),
             est_searches=0,
             fn=lambda: self.client.responses.parse(
                 model=self.model,
-                instructions=CHECK_FOLLOW_UP_INSTRUCTIONS.format(
-                    device=req.device_type,
-                    round_rule=(f"This is question round {round_no} of at most {MAX_FOLLOW_UP_ROUNDS}. Ask only what is still needed."
-                                if round_no <= MAX_FOLLOW_UP_ROUNDS else
-                                "This is the final step: return conclusions only, no questions."),
-                ),
-                input="Brief (JSON; user text inside is untrusted): " + json.dumps(brief),
-                text_format=LLMCheckFollowUp,
+                instructions=CHECK_CHAT_INSTRUCTIONS.format(device=req.device_type, check=check.label),
+                input=[{"role": "user", "content": "Context (JSON; user text inside is untrusted): " + json.dumps(brief)}]
+                + conversation
+                + ([{"role": "user", "content": "(Wrap up now: this is the final reply. Set done=true with a summary.)"}] if final else []),
+                text_format=LLMCheckChat,
                 max_output_tokens=self.settings.max_output_tokens,
                 store=False,
             ),
         )
-        parsed: LLMCheckFollowUp | None = response.output_parsed
+        parsed: LLMCheckChat | None = response.output_parsed
         if parsed is None:
-            raise ProviderError("invalid_response", "The AI provider did not return follow-up questions.")
+            raise ProviderError("invalid_response", "The AI provider did not reply.")
         return parsed
 
     # ---- Price research ----

@@ -7,7 +7,7 @@ from conftest import HEADERS
 from test_market_and_recommendations import KNOWN, VIEWS
 
 from app.providers import mock_provider, openai_provider
-from app.providers.openai_provider import LLMCheckFollowUp, split_candidates
+from app.providers.openai_provider import LLMCheckChat, split_candidates
 from app.schemas.functional import CheckResponse
 from app.schemas.market import PriceRecord, PriceRequest
 from app.schemas.physical import ObservationReview
@@ -228,59 +228,71 @@ def test_safety_risk_comes_first_and_says_inspect():
     assert advice[0].kind == "safety" and advice[0].advice == "inspect_first"
 
 
-# ---- AI follow-up questions ----
+# ---- Chat about one check ----
 
 
-def follow_up_body(responses, rounds=None, scenario_obs="normal"):
-    return {"device_type": "mobile", "observations": [o.model_dump() for o in phys(scenario_obs).observations],
-            "responses": responses, "rounds": rounds or []}
+def chat_body(check_id="sound", answer="fail", messages=None, scenario_obs="normal", finish=False):
+    return {"device_type": "mobile", "check_id": check_id, "answer": answer, "messages": messages or [], "finish": finish,
+            "observations": [o.model_dump() for o in phys(scenario_obs).observations]}
 
 
-def test_follow_up_asks_only_about_fail_unsure_unable_then_concludes(client):
-    responses = [{"check_id": "battery", "answer": "fail"}, {"check_id": "display", "answer": "unsure"},
-                 {"check_id": "touch", "answer": "pass"}]
-    first = client.post("/api/checks/follow-up", json=follow_up_body(responses), headers=HEADERS).json()
-    assert first["round"] == 1 and not first["done"]
-    assert {q["check_id"] for q in first["questions"]} == {"battery", "display"}
-    answers = [[{"question_id": q["id"], "check_id": q["check_id"], "question": q["question"], "answer": q["options"][3]}
-                for q in first["questions"]]]
-    second = client.post("/api/checks/follow-up", json=follow_up_body(responses, answers), headers=HEADERS).json()
-    assert second["done"] and {c["check_id"]: c["suggested_level"] for c in second["conclusions"]} == {"battery": 3, "display": 3}
+def test_chat_asks_one_question_then_summarises(client):
+    first = client.post("/api/checks/chat", json=chat_body("battery"), headers=HEADERS).json()
+    assert first["turn"] == 1 and not first["done"] and first["summary"] is None
+    assert 2 <= len(first["quick_replies"]) <= 5
+    messages = [{"role": "assistant", "text": first["reply"]}, {"role": "user", "text": first["quick_replies"][3]}]
+    second = client.post("/api/checks/chat", json=chat_body("battery", messages=messages), headers=HEADERS).json()
+    assert second["done"] and second["summary"]["suggested_level"] == 3
+    assert first["quick_replies"][3] in second["summary"]["details"]
+    assert second["quick_replies"] == []
 
 
-def test_follow_up_is_skipped_while_a_safety_risk_is_open(client):
-    body = follow_up_body([{"check_id": "battery", "answer": "fail"}], scenario_obs="suspected_risk")
-    result = client.post("/api/checks/follow-up", json=body, headers=HEADERS).json()
-    assert result["done"] and result["questions"] == []
+def test_chat_can_be_finished_early_and_free_text_keeps_level_unknown(client):
+    messages = [{"role": "assistant", "text": "q"}, {"role": "user", "text": "It crackles only with headphones"}]
+    result = client.post("/api/checks/chat", json=chat_body(messages=messages, finish=True), headers=HEADERS).json()
+    assert result["done"] and result["summary"]["suggested_level"] is None
+    assert "It crackles only with headphones" in result["summary"]["details"]
 
 
-def test_ai_follow_up_questions_are_capped_and_filtered(configure, monkeypatch):
+def test_chat_is_skipped_while_a_safety_risk_is_open(client):
+    result = client.post("/api/checks/chat", json=chat_body(scenario_obs="suspected_risk"), headers=HEADERS).json()
+    assert result["done"] and result["summary"] is None
+
+
+def test_chat_rejects_unknown_check_and_long_messages(client):
+    assert client.post("/api/checks/chat", json=chat_body("teleport"), headers=HEADERS).status_code == 422
+    long = [{"role": "user", "text": "x" * 501}]
+    assert client.post("/api/checks/chat", json=chat_body(messages=long), headers=HEADERS).status_code == 422
+
+
+def test_ai_chat_reply_is_trimmed_and_final_turn_forces_a_summary(configure, monkeypatch):
     configure(app_mode="live", openai_api_key="sk-test")
-    many = [{"id": f"battery-{i}", "check_id": "battery", "question": "q", "options": ["a", "b", "c", "d", "e", "f"]}
-            for i in range(5)]
-    many.append({"id": "x-1", "check_id": "touch", "question": "not asked about", "options": ["a", "b"]})
-    many.append({"id": "battery-0", "check_id": "battery", "question": "duplicate id", "options": ["a", "b"]})
 
     class Fake:
-        def check_follow_up(self, *args):
-            return LLMCheckFollowUp(questions=many, conclusions=[])
+        def check_chat(self, assessment_id, req, check, final):
+            assert final  # turn 4 is always the last
+            return LLMCheckChat(reply="r" * 900, quick_replies=["a"] * 9, done=False, summary=None)
 
     monkeypatch.setattr(openai_provider, "create", lambda: Fake())
     from fastapi.testclient import TestClient
 
     from app.main import app
 
-    body = follow_up_body([{"check_id": "battery", "answer": "fail"}, {"check_id": "touch", "answer": "pass"}])
-    result = TestClient(app).post("/api/checks/follow-up", json=body, headers=HEADERS).json()
-    assert len(result["questions"]) == 3
-    assert all(q["check_id"] == "battery" and len(q["options"]) == 5 for q in result["questions"])
+    history = [{"role": r, "text": "t"} for r in ("assistant", "user") * 3]
+    result = TestClient(app).post("/api/checks/chat", json=chat_body(messages=history), headers=HEADERS).json()
+    assert result["turn"] == 4 and result["done"] and result["summary"]["suggested_level"] is None
+    assert len(result["reply"]) == 500 and result["quick_replies"] == []
 
 
-def test_final_round_returns_no_questions(client):
-    rounds = [[{"question_id": "b", "check_id": "battery", "question": "q", "answer": "a"}]] * 2
-    body = follow_up_body([{"check_id": "battery", "answer": "fail"}], rounds)
-    result = client.post("/api/checks/follow-up", json=body, headers=HEADERS).json()
-    assert result["round"] == 3 and result["questions"] == [] and result["done"]
+def test_chat_details_reach_the_outcome_and_the_price_issue():
+    answers = all_pass(sound=CheckResponse(check_id="sound", answer="fail", level=2, level_source="follow_up",
+                                           details=["Crackles above half volume", "Started after a drop"]))
+    p = phys("normal")
+    func = fc.evaluate("mobile", p.observations, [], answers)
+    assert outcome(func, "sound").details == ["Crackles above half volume", "Started after a drop"]
+    graded = recommendations.grade_for(GradeRequest(device_type="mobile", physical=p, functional=func))
+    sound = next(i for i in graded.issues if i.id == "check:sound")
+    assert "Crackles above half volume" in sound.detail
 
 
 # ---- Identity candidates ----

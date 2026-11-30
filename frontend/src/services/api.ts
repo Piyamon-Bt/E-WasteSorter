@@ -2,13 +2,13 @@
 
 import type {
   AssessmentSnapshot,
-  CheckFollowUpResult,
+  ChatMessage,
+  CheckChatResult,
   CheckResponse,
   ConfirmedIdentity,
   DeviceType,
   FollowUpResult,
   FunctionalEvaluation,
-  FollowUpAnswer,
   FunctionalPlan,
   Grade,
   GradeResponse,
@@ -164,17 +164,19 @@ export const api = {
       json({ device_type: deviceType, observations, reviews, responses }),
     ),
 
-  checkFollowUp: (
+  checkChat: (
     body: {
       device_type: DeviceType
-      identity_label: string | null
+      check_id: string
+      answer: CheckResponse['answer']
+      measurements: Record<string, number>
+      messages: ChatMessage[]
+      finish: boolean
       observations: Observation[]
       reviews: ObservationReview[]
-      responses: CheckResponse[]
-      rounds: FollowUpAnswer[][]
     },
     ctx: RequestContext,
-  ) => request<CheckFollowUpResult>('/api/checks/follow-up', json(body), ctx),
+  ) => request<CheckChatResult>('/api/checks/chat', json(body), ctx),
 
   grade: (body: Pick<AssessmentSnapshot, 'device_type' | 'physical' | 'reviews' | 'functional'>) =>
     request<GradeResponse>('/api/grade', json(body)),

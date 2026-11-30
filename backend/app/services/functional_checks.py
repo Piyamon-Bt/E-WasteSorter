@@ -280,7 +280,8 @@ def evaluate(
             if status == "fail" and level is None:
                 findings.append(f"{c.label} failed, but how badly was not given, so the device grade is provisional.")
         outcomes.append(CheckOutcome(check_id=c.id, label=c.label, status=status, note=note, accessory_check=accessory,
-                                     level=level, level_source=source, level_note=level_note, measurements=measured))
+                                     level=level, level_source=source, level_note=level_note, measurements=measured,
+                                     details=[d.strip() for d in (r.details if r else []) if d.strip()]))
 
     status_of = {o.check_id: o.status for o in outcomes}
     if status_of.get("display") == "fail" and status_of.get("touch") == "pass":

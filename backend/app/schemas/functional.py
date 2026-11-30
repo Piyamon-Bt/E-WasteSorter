@@ -1,10 +1,13 @@
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
 from .common import DeviceType, ResultSource
 from .physical import Observation, ObservationReview, Uncertainty
 from .standards import Level, Measure, level_field
+
+ChatText = Annotated[str, Field(max_length=500)]
+DetailText = Annotated[str, Field(max_length=200)]
 
 CheckAnswer = Literal["pass", "fail", "unsure", "unable"]
 CheckStatus = Literal[
@@ -70,6 +73,8 @@ class CheckResponse(BaseModel):
     level: int | None = level_field()
     level_source: LevelSource | None = None
     measurements: dict[str, float] = {}
+    # Details the user gave in the chat with the AI (accepted summary).
+    details: list[DetailText] = Field(default=[], max_length=10)
 
 
 class EvaluateRequest(BaseModel):
@@ -89,6 +94,7 @@ class CheckOutcome(BaseModel):
     level_source: LevelSource | None = None
     level_note: str = ""
     measurements: dict[str, float] = {}
+    details: list[str] = []
 
 
 class FunctionalEvaluation(BaseModel):
@@ -100,48 +106,43 @@ class FunctionalEvaluation(BaseModel):
     disclaimer: str = "Function results are user-reported, not remotely verified hardware measurements."
 
 
-# ---- AI follow-up questions for checks answered Fail / Unsure / Unable ----
+# ---- Chat with the AI about one check, to capture details beyond Pass / Fail ----
 
-MAX_FOLLOW_UP_ROUNDS = 2
-
-
-class FollowUpQuestion(BaseModel):
-    id: str
-    check_id: str
-    question: str
-    options: list[str]
-    allow_other: bool = True
+MAX_CHAT_TURNS = 4  # AI replies per check; the last one always summarises
 
 
-class FollowUpAnswer(BaseModel):
-    question_id: str = Field(max_length=60)
-    check_id: str = Field(max_length=60)
-    question: str = Field(max_length=300)
-    answer: str = Field(max_length=200)
+class ChatMessage(BaseModel):
+    role: Literal["assistant", "user"]
+    text: ChatText
 
 
-class CheckConclusion(BaseModel):
-    check_id: str
+class CheckSummary(BaseModel):
+    """What the chat established. Applied only when the user accepts it."""
+
     suggested_level: Level | None
-    likely_causes: list[str]
+    details: list[DetailText]  # short facts the user gave, e.g. "Speaker crackles above half volume"
+    likely_causes: list[str]  # possibilities, never a diagnosis
     explanation: str
     confidence: Uncertainty
 
 
-class CheckFollowUpRequest(BaseModel):
+class CheckChatRequest(BaseModel):
     device_type: DeviceType
-    identity_label: str | None = None
+    check_id: str = Field(max_length=60)
+    answer: CheckAnswer | None = None
+    measurements: dict[str, float] = {}
+    messages: list[ChatMessage] = Field(default=[], max_length=2 * MAX_CHAT_TURNS + 2)
+    finish: bool = False  # the user asked to wrap up now
+    identity_label: str | None = Field(default=None, max_length=200)
     observations: list[Observation] = []
     reviews: list[ObservationReview] = []
-    responses: list[CheckResponse]
-    # Earlier rounds of questions and the user's answers, oldest first.
-    rounds: list[list[FollowUpAnswer]] = []
 
 
-class CheckFollowUpResult(BaseModel):
-    round: int
-    questions: list[FollowUpQuestion]
-    conclusions: list[CheckConclusion]
+class CheckChatResult(BaseModel):
+    reply: str
+    quick_replies: list[str]
     done: bool
+    summary: CheckSummary | None
+    turn: int
     source: ResultSource
     model: str | None

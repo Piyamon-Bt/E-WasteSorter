@@ -23,7 +23,7 @@ from ..schemas.physical import (
     Observation,
     PhysicalAssessment,
 )
-from ..schemas.functional import CheckConclusion, CheckFollowUpRequest, FollowUpQuestion
+from ..schemas.functional import CheckChatRequest, CheckSummary
 from .errors import ProviderError
 
 MOCK_MODEL = "mock-fixture"
@@ -230,7 +230,7 @@ def find_services(req: ServicesRequest, scenario: str) -> ServicesResult:
     )
 
 
-# Simulated follow-up questions. Options are ordered best → worst; the chosen option's index sets the level.
+# Simulated chat. Options are ordered best → worst; the chosen option's index sets the level.
 MOCK_QUESTIONS = {
     "battery": ("How long does a full charge last with normal use?",
                 ["A full day or more", "Most of the day", "Half a day", "A few hours", "It dies without the charger"]),
@@ -245,25 +245,18 @@ DEFAULT_QUESTION = ("How often does the problem happen?",
                     ["Never now", "Rarely", "Sometimes", "Most of the time", "Always"])
 
 
-def check_follow_up(req: CheckFollowUpRequest, targets: list[dict], round_no: int) -> tuple[list[FollowUpQuestion], list[CheckConclusion]]:
-    """Round 1 asks one simulated question per check; later rounds conclude from the chosen option."""
-    if round_no == 1:
-        questions = []
-        for t in targets:
-            text, options = MOCK_QUESTIONS.get(t["check_id"], DEFAULT_QUESTION)
-            questions.append(FollowUpQuestion(id=f"{t['check_id']}-1", check_id=t["check_id"],
-                                              question=f"{text} (simulated)", options=options))
-        return questions, []
-    answers = {a.check_id: a for r in req.rounds for a in r}
-    conclusions = []
-    for t in targets:
-        a = answers.get(t["check_id"])
-        _, options = MOCK_QUESTIONS.get(t["check_id"], DEFAULT_QUESTION)
-        level = options.index(a.answer) if a and a.answer in options else None
-        conclusions.append(CheckConclusion(
-            check_id=t["check_id"], suggested_level=level, likely_causes=["Simulated cause (not a diagnosis)"],
-            explanation="Simulated conclusion from your answer." if level is not None
-            else "Simulated: your answer does not match a level, so the level stays unknown.",
-            confidence="medium" if level is not None else "high",
-        ))
-    return [], conclusions
+def check_chat(req: CheckChatRequest, check_id: str, turn: int, final: bool) -> tuple[str, list[str], CheckSummary | None]:
+    """Turn 1 asks one simulated question; the next turn (or a finish request) summarises from the chosen option."""
+    question, options = MOCK_QUESTIONS.get(check_id, DEFAULT_QUESTION)
+    user_texts = [m.text for m in req.messages if m.role == "user"]
+    if turn == 1 and not final:
+        return f"{question} (simulated)", options, None
+    chosen = next((t for t in reversed(user_texts) if t in options), None)
+    level = options.index(chosen) if chosen else None
+    summary = CheckSummary(
+        suggested_level=level, details=user_texts[-3:], likely_causes=["Simulated cause (not a diagnosis)"],
+        explanation="Simulated summary from your answers." if level is not None
+        else "Simulated: your answers do not match a level, so the level stays unknown.",
+        confidence="medium" if level is not None else "high",
+    )
+    return "Thanks, that helps. Here is what I noted (simulated).", [], summary

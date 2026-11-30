@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     photo_quality_models: bool = True
 
     # Per-assessment limits (kept in memory only)
-    max_calls_per_assessment: int = 12
+    max_calls_per_assessment: int = 40  # includes up to 4 chat replies per functional check
     max_tokens_per_assessment: int = 250_000
     max_output_tokens: int = 4_000
     max_web_search_calls: int = 6  # per price research request

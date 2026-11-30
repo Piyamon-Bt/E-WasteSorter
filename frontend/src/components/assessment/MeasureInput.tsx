@@ -45,19 +45,18 @@ export function MeasureInput({ measure, value, onChange, deviceType }: MeasureIn
         {measure.label} <span className="font-normal text-muted">· optional</span>
         <span className="mt-2 flex flex-wrap items-center gap-2">
           <input
-            type="number"
+            // A text field (with a number keypad on phones): a number field hides typed letters such as
+            // "ctrl" from the code, so they could not be flagged.
+            type="text"
             inputMode={measure.integer ? 'numeric' : 'decimal'}
-            min={measure.min_value}
-            max={measure.max_value}
-            step={measure.integer ? 1 : 'any'}
+            autoComplete="off"
             value={text}
             aria-invalid={problem ? true : undefined}
             aria-describedby={problem ? errorId : undefined}
-            onKeyDown={(e) => ['e', 'E', '+', '-'].includes(e.key) && e.preventDefault()}
             onChange={(e) => {
               setText(e.target.value)
               const invalid = measureProblem(measure, e.target.value)
-              onChange(e.target.value === '' || invalid ? null : Number(e.target.value))
+              onChange(e.target.value.trim() === '' || invalid ? null : Number(e.target.value))
             }}
             className={`min-h-11 w-28 rounded-md border px-3 text-[16px] font-normal text-ink ${problem ? 'border-danger' : 'border-line'}`}
           />

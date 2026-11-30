@@ -98,7 +98,7 @@ def build_report(snap: AssessmentSnapshot, rec: RecommendationResult | None) -> 
         add("|---|---|---|---|")
         for o in snap.functional.outcomes:
             level = "—" if o.level is None else f"{o.level} ({o.level_source or 'user'})"
-            note = "; ".join(x for x in (o.level_note, o.note) if x)
+            note = "; ".join(x for x in (o.level_note, o.note, *o.details) if x)
             add(f"| {o.label} | {o.status.replace('_', ' ')} | {level} | {_cell(note)} |")
         add("")
         for c in snap.functional.conditional_findings + snap.functional.clarifications:
