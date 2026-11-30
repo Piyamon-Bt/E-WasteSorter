@@ -1,4 +1,4 @@
-import { Check, Loader2, MessageCircle, SendHorizontal, Sparkles } from 'lucide-react'
+import { Check, Loader2, MessageCircle, SendHorizontal } from 'lucide-react'
 import { useState } from 'react'
 import { levelNames, levelTone } from '../../content/labels'
 import { useAssessment } from '../../state/AssessmentContext'
@@ -38,15 +38,15 @@ export function CheckChat({ check }: { check: CheckDefinition }) {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-faint p-4">
         <p className="flex items-start gap-2 text-[14px] text-ink">
           <MessageCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-accent" />
-          Tell the AI what happens — a few quick questions make the level and price more accurate.
+          Tell us what happens — a few quick questions make the level and price more accurate.
         </p>
         <Button variant="secondary" onClick={() => actions.sendChat(check.id, null)}>
-          <Sparkles aria-hidden className="size-4" /> Tell the AI more
+          <MessageCircle aria-hidden className="size-4" /> Answer quick questions
         </Button>
       </div>
     ) : answer?.answer === 'pass' ? (
       <Button variant="quiet" className="-ml-3" onClick={() => actions.sendChat(check.id, null)}>
-        <MessageCircle aria-hidden className="size-4" /> Any small issues? Tell the AI
+        <MessageCircle aria-hidden className="size-4" /> Any small issues? Tell us
       </Button>
     ) : null
   }
@@ -55,8 +55,7 @@ export function CheckChat({ check }: { check: CheckDefinition }) {
     <section aria-label={`Chat about ${check.label}`} className="space-y-3 rounded-lg border border-line p-4">
       <p className="flex items-center justify-between gap-2 text-[13px] text-muted">
         <span className="flex items-center gap-1.5">
-          <Sparkles aria-hidden className="size-3.5 text-accent" /> Chat about {check.label.toLowerCase()}
-          {chat.source === 'simulated' && ' · simulated'}
+          <MessageCircle aria-hidden className="size-3.5 text-accent" /> Quick questions about {check.label.toLowerCase()}
         </span>
         {!chat.done && <span>Question {Math.min(aiTurns + (busy ? 1 : 0), MAX_TURNS)} of up to {MAX_TURNS}</span>}
       </p>
@@ -110,7 +109,7 @@ export function CheckChat({ check }: { check: CheckDefinition }) {
             maxLength={500}
             disabled={busy}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Or type in your own words…"
+            placeholder="Or describe it in your own words (Thai or English)…"
             aria-label={`Your answer about ${check.label}`}
             className="min-h-11 min-w-0 flex-1 rounded-full border border-line px-4 text-[14px] text-ink"
           />

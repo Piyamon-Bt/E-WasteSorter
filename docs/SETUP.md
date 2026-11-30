@@ -12,7 +12,9 @@ cd backend
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 cp .env.example .env
-# Optional, for the photo device detector (178 MB, not in git): see ml/README.md
+# Optional local models (not in git): the text model for typed chat answers (~135 MB)
+# ../ml/get_text_model.sh
+# and the photo device detector (178 MB): see ml/README.md
 # ml/.venv/bin/python ml/export_onnx.py detector
 .venv/bin/uvicorn app.main:app --reload --port 8000
 ```

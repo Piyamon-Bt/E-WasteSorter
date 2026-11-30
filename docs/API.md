@@ -79,15 +79,21 @@ The same body plus `responses: [{"check_id":"power_on","answer":"pass|fail|unsur
 
 ## POST /api/checks/chat
 
-A short chat with the AI about one functional check, so the user can describe details beyond Pass / Fail (headers `X-Assessment-Id`, optional `X-Mock-Scenario`).
+The next step in a short chat about one functional check, so the user can describe details beyond Pass / Fail. **Runs locally: scripted questions plus a local text model, no AI provider and no cost.**
 
 ```json
 {"device_type":"mobile","check_id":"sound","answer":"fail","measurements":{},
- "messages":[{"role":"assistant","text":"When does the sound crackle?"},{"role":"user","text":"Above half volume"}],
+ "messages":[{"role":"assistant","text":"How does the sound from the speaker sound?"},{"role":"user","text":"ไม่มีเสียงออกเลย"}],
  "finish":false,"observations":[...],"reviews":[...]}
 ```
 
-Returns `reply` (one short question, or a closing sentence), `quick_replies` (2–5 tap answers, best to worst), `done`, `summary` (when done: `suggested_level` 0–4 or null, `details` (facts the user gave), `likely_causes` (possibilities, not a diagnosis), `explanation`, `confidence`), `turn`, `source`. At most 4 AI replies per check; the 4th, or `finish: true`, always returns a summary. Nothing is asked while a safety risk is open. Messages are limited to 500 characters. One OpenAI call per reply in live mode (budgeted). The user applies a summary, which sends `level`, `level_source: "follow_up"` and `details` with the check response; details then appear in the outcome, the price search issue and the report.
+Returns `reply` (the next scripted question, or a closing sentence), `quick_replies` (tap answers, best to worst), `done`, `summary` (when done: `suggested_level` 0–4 or null, `details` (question: answer), `likely_causes` (possibilities, not a diagnosis), `explanation`, `confidence` — `high` when every answer was tapped, `medium` when the text model read a typed answer, `low` when a typed answer was unclear), `turn`, `source: "local"`.
+
+- Questions per check are in `services/standards.py` (`CHAT_SCRIPTS`). After a Pass only the first question is asked. "Context" questions (for example "after a drop?") add details and causes, never a level. The level is the highest level from the "level" questions.
+- A typed answer (Thai or English) is compared with each level's example sentences by `multilingual-e5-small` (ONNX, `backend/models/text`, download with `ml/get_text_model.sh`). If the best two levels are almost tied (`MIN_MARGIN`), the answer is unclear and the user picks the level. Without the model, typed answers are unclear.
+- `finish: true` summarises early. Nothing is asked while a safety risk is open. Messages are limited to 500 characters.
+
+The user applies a summary, which sends `level`, `level_source: "follow_up"` and `details` with the check response.
 
 ## POST /api/grade
 

@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from .common import DeviceType, ResultSource
+from .common import DeviceType
 from .physical import Observation, ObservationReview, Uncertainty
 from .standards import Level, Measure, level_field
 
@@ -133,7 +133,6 @@ class CheckChatRequest(BaseModel):
     measurements: dict[str, float] = {}
     messages: list[ChatMessage] = Field(default=[], max_length=2 * MAX_CHAT_TURNS + 2)
     finish: bool = False  # the user asked to wrap up now
-    identity_label: str | None = Field(default=None, max_length=200)
     observations: list[Observation] = []
     reviews: list[ObservationReview] = []
 
@@ -144,5 +143,5 @@ class CheckChatResult(BaseModel):
     done: bool
     summary: CheckSummary | None
     turn: int
-    source: ResultSource
+    source: Literal["local"]  # scripted questions + local text model; no AI provider
     model: str | None

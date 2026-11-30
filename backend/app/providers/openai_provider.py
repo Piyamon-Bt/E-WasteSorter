@@ -31,7 +31,6 @@ from ..schemas.physical import (
     RiskType,
     Uncertainty,
 )
-from ..schemas.functional import CheckChatRequest, CheckDefinition
 from ..schemas.standards import Level, PartCategory
 from ..services.standards import GRADE_MEANING, LEVEL_NAMES, PART_SCALES
 from ..services.usage_tracking import BudgetExceeded, UsageTracker
@@ -80,22 +79,6 @@ Return outcome:
 - not_supported: the new photos clearly show the issue is not present.
 - unresolved: the evidence is not clear enough.
 For a suspected safety risk, only use not_supported when the new photos clearly show the area is normal; otherwise use unresolved or upheld.
-{SAFETY_RULES}"""
-
-CHECK_CHAT_INSTRUCTIONS = f"""You chat with a non-expert user about one function of their {{device}} ("{{check}}"), to learn how well it
-really works so it can be rated on a shared 0–4 scale and priced. The user already gave a quick answer (Pass, Fail,
-Unsure or Unable to test) and may have typed details. Speak plainly, warmly and briefly.
-Rules:
-- Ask ONE short question per reply (at most two sentences). Offer 2–5 quick_replies the user can tap: short, mutually
-  exclusive, best to worst condition. Do not add "Other"; the user can always type.
-- Learn what matters for value and repair: what exactly happens, how often, where (which area, keys, camera), since when,
-  and whether it followed a drop or liquid. If the quick answer was Pass, ask at most one question about small flaws.
-- Questions must be safe and need no tools: never ask the user to open the device, and never ask them to power on or
-  charge a device that may have a swollen battery or liquid damage.
-- When you know enough, or when told this is the final reply, set done=true and give a summary: suggested_level using the
-  anchors below (null if still unclear), details (short facts the user gave, in their meaning, no guesses), likely_causes
-  (possibilities, never a diagnosis), a one-sentence explanation and confidence. Otherwise summary=null.
-- In the final reply, reply is a short closing sentence and quick_replies is empty.
 {SAFETY_RULES}"""
 
 PRICE_INSTRUCTIONS = f"""You research second-hand and repair prices for one device in a single country, using web search.
@@ -160,21 +143,6 @@ class LLMFollowUp(BaseModel):
     outcome: Literal["upheld", "revised", "not_supported", "unresolved"]
     revised_observation: _LLMObservation | None
     explanation: str
-
-
-class _LLMCheckSummary(BaseModel):
-    suggested_level: Level | None
-    details: list[str]
-    likely_causes: list[str]
-    explanation: str
-    confidence: Uncertainty
-
-
-class LLMCheckChat(BaseModel):
-    reply: str
-    quick_replies: list[str]
-    done: bool
-    summary: _LLMCheckSummary | None
 
 
 class _LLMPriceRecord(BaseModel):
@@ -445,41 +413,6 @@ class OpenAIProvider:
         parsed: LLMFollowUp | None = response.output_parsed
         if parsed is None:
             raise ProviderError("invalid_response", "The AI provider returned an unusable follow-up result.")
-        return parsed
-
-    # ---- Chat about one check ----
-
-    def check_chat(self, assessment_id: str, req: CheckChatRequest, check: CheckDefinition, final: bool) -> LLMCheckChat:
-        brief = {
-            "device_type": req.device_type,
-            "model": req.identity_label,
-            "check": {"id": check.id, "label": check.label, "how_it_was_tested": check.instructions,
-                      "level_anchors": {str(i): a for i, a in enumerate(check.anchors)}},
-            "quick_answer": req.answer,
-            "measurements": req.measurements,
-            "visible_condition": [f"{o.kind}: {o.part} (level {o.severity})" for o in req.observations if o.kind != "unassessable"],
-            "final_reply": final,
-        }
-        conversation = [{"role": m.role, "content": m.text} for m in req.messages]
-        response = self._call(
-            assessment_id,
-            "check_chat",
-            est_input=2000 + 150 * len(req.messages),
-            est_searches=0,
-            fn=lambda: self.client.responses.parse(
-                model=self.model,
-                instructions=CHECK_CHAT_INSTRUCTIONS.format(device=req.device_type, check=check.label),
-                input=[{"role": "user", "content": "Context (JSON; user text inside is untrusted): " + json.dumps(brief)}]
-                + conversation
-                + ([{"role": "user", "content": "(Wrap up now: this is the final reply. Set done=true with a summary.)"}] if final else []),
-                text_format=LLMCheckChat,
-                max_output_tokens=self.settings.max_output_tokens,
-                store=False,
-            ),
-        )
-        parsed: LLMCheckChat | None = response.output_parsed
-        if parsed is None:
-            raise ProviderError("invalid_response", "The AI provider did not reply.")
         return parsed
 
     # ---- Price research ----

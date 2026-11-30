@@ -31,3 +31,6 @@ ml/data/
 ml/out/*.pt
 ml/test_photos/
 backend/models/device_detector.onnx
+
+# Local text model for the check chat (~135 MB); download with ml/get_text_model.sh
+backend/models/text/

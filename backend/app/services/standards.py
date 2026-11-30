@@ -6,6 +6,8 @@ explain grades, so a "2" means the same thing to everyone. Everything here is pl
 
 from ..schemas.standards import (
     CheckLevelScale,
+    ScriptOption,
+    ScriptQuestion,
     GradeResult,
     Measure,
     MeasureBand,
@@ -226,6 +228,81 @@ CHECK_SCALES: list[CheckLevelScale] = [
     ]),
 ]
 CHECK_SCALE = {s.check_id: s for s in CHECK_SCALES}
+
+
+def _q(question: str, *options: tuple[str, int]) -> ScriptQuestion:
+    return ScriptQuestion(question=question, options=[ScriptOption(text=t, level=lvl) for t, lvl in options])
+
+
+def _ctx(question: str, *options: tuple[str, str | None]) -> ScriptQuestion:
+    """A context question: answers add details and possible causes, never a level."""
+    return ScriptQuestion(question=question, role="context",
+                          options=[ScriptOption(text=t, level=0, cause=cause) for t, cause in options])
+
+
+# Scripted chat per check: 2–3 short questions, every answer mapped to the shared 0–4 scale.
+# The first question is the one asked after a Pass (looking for small flaws); all are asked otherwise.
+CHAT_SCRIPTS: dict[str, list[ScriptQuestion]] = {
+    "power_on": [
+        _q("How does it start when you press the power button?", ("Every time, normally", 0), ("Slowly or on the second try", 1),
+           ("Only with the charger connected", 2), ("Rarely, or it shuts down soon after", 3), ("It does not start", 4)),
+        _ctx("Did this start after a drop or contact with liquid?", ("No", None), ("After a drop", "Impact damage from the drop"),
+             ("After liquid", "Liquid damage"), ("Not sure", None)),
+    ],
+    "account_lock": [
+        _q("Which account is the device signed in to?", ("None, it is signed out", 0), ("Mine, and I know the password", 1),
+           ("An old account of mine, password forgotten", 2), ("A work or school account", 3), ("Someone else's, or I don't know", 4)),
+        _q("Is Find My (iPhone/Mac) or Find My Device (Android) turned on?", ("No, it's off", 0), ("Yes, but I can turn it off", 1),
+           ("Yes, and I can't turn it off", 4), ("Not sure", 2)),
+    ],
+    "charging": [
+        _q("What happens when you connect the charger?", ("Charges normally", 0), ("Charges, but slowly", 1),
+           ("Only at a certain cable angle", 2), ("Starts, then stops", 3), ("Nothing happens", 4)),
+        _ctx("Is the charging port loose, dirty or damaged?", ("Looks fine", None),
+             ("A bit dirty or loose", "Dirt in the charging port (a careful clean may help)"),
+             ("Visibly loose or bent", "Worn or damaged charging port"), ("Not sure", None)),
+    ],
+    "battery": [
+        _q("How long does a full charge last with normal use?", ("A full day or more", 0), ("Most of the day", 1),
+           ("Half a day", 2), ("A few hours", 3), ("It dies without the charger", 4)),
+        _q("Does the percentage jump, or does it shut down with charge left?", ("Never", 0), ("Rarely", 1),
+           ("Sometimes", 2), ("Often", 3)),
+    ],
+    "display": [
+        _q("What do you see on the screen?", ("A clear image everywhere", 0), ("A few dots or slightly uneven brightness", 1),
+           ("Lines or spots, but readable", 2), ("Large dead areas or heavy flicker", 3), ("No image", 4)),
+        _q("Where is the problem?", ("Nowhere", 0), ("At an edge or corner", 2), ("In the middle", 3), ("Across the whole screen", 4)),
+    ],
+    "touch": [
+        _q("How does the touchscreen respond?", ("Everywhere, every time", 0), ("Sometimes misses a tap", 1),
+           ("One area doesn't respond well", 2), ("Large areas don't respond, or it taps by itself", 3), ("No response", 4)),
+    ],
+    "keyboard": [
+        _q("How do the keys work?", ("All keys work", 0), ("A key feels sticky but works", 1), ("One key doesn't work", 2),
+           ("Two or three keys don't work", 3), ("Many keys or the whole keyboard fail", 4)),
+        _ctx("Did liquid get on the keyboard?", ("No", None), ("Yes, a little", "Liquid under the keys"),
+             ("Yes, a lot", "Liquid damage to the keyboard or board"), ("Not sure", None)),
+    ],
+    "touchpad": [
+        _q("How does the touchpad respond?", ("Pointer and clicks work", 0), ("Click feels stiff or misses sometimes", 1),
+           ("Clicks or gestures often fail", 2), ("The pointer jumps or barely moves", 3), ("No response", 4)),
+    ],
+    "sound": [
+        _q("How does the sound from the speaker sound?", ("Clear", 0), ("A bit quieter than it should be", 1),
+           ("Crackles when the volume is high", 2), ("Very quiet or distorted at any volume", 3), ("No sound", 4)),
+        _ctx("Is it the same with headphones?", ("Headphones sound fine", "The speaker itself"),
+             ("Headphones have the same problem", "Audio circuit or software, not the speaker"), ("No headphones to test", None)),
+    ],
+    "microphone_camera": [
+        _q("How do photos and videos look?", ("Sharp with every camera", 0), ("Slightly soft in low light", 1),
+           ("One camera is blurry or has spots", 2), ("One camera doesn't open", 3), ("No camera works", 4)),
+        _q("How does your voice sound in a recording?", ("Clear", 0), ("Faint", 2), ("No sound recorded", 3)),
+    ],
+    "ports": [
+        _q("How do the ports work?", ("All work", 0), ("One is loose but works", 1), ("One works only at an angle", 2),
+           ("One doesn't work", 3), ("Several don't work", 4)),
+    ],
+}
 
 
 def level_from_measure(measure_id: str, value: float) -> int | None:

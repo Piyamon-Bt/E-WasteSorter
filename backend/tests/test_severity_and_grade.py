@@ -7,7 +7,7 @@ from conftest import HEADERS
 from test_market_and_recommendations import KNOWN, VIEWS
 
 from app.providers import mock_provider, openai_provider
-from app.providers.openai_provider import LLMCheckChat, split_candidates
+from app.providers.openai_provider import split_candidates
 from app.schemas.functional import CheckResponse
 from app.schemas.market import PriceRecord, PriceRequest
 from app.schemas.physical import ObservationReview
@@ -228,60 +228,109 @@ def test_safety_risk_comes_first_and_says_inspect():
     assert advice[0].kind == "safety" and advice[0].advice == "inspect_first"
 
 
-# ---- Chat about one check ----
+# ---- Chat about one check (scripted questions + local text model, no API) ----
 
 
-def chat_body(check_id="sound", answer="fail", messages=None, scenario_obs="normal", finish=False):
-    return {"device_type": "mobile", "check_id": check_id, "answer": answer, "messages": messages or [], "finish": finish,
+def chat_body(check_id="battery", answer="fail", replies=(), scenario_obs="normal", finish=False):
+    """Builds the message list the browser would send after the given replies."""
+    from app.services.check_chat import _questions
+
+    messages = []
+    for q, r in zip(_questions(check_id, answer), replies):
+        messages += [{"role": "assistant", "text": q.question}, {"role": "user", "text": r}]
+    return {"device_type": "mobile", "check_id": check_id, "answer": answer, "messages": messages, "finish": finish,
             "observations": [o.model_dump() for o in phys(scenario_obs).observations]}
 
 
-def test_chat_asks_one_question_then_summarises(client):
-    first = client.post("/api/checks/chat", json=chat_body("battery"), headers=HEADERS).json()
-    assert first["turn"] == 1 and not first["done"] and first["summary"] is None
-    assert 2 <= len(first["quick_replies"]) <= 5
-    messages = [{"role": "assistant", "text": first["reply"]}, {"role": "user", "text": first["quick_replies"][3]}]
-    second = client.post("/api/checks/chat", json=chat_body("battery", messages=messages), headers=HEADERS).json()
-    assert second["done"] and second["summary"]["suggested_level"] == 3
-    assert first["quick_replies"][3] in second["summary"]["details"]
-    assert second["quick_replies"] == []
+def ask(client, **kw):
+    r = client.post("/api/checks/chat", json=chat_body(**kw))
+    assert r.status_code == 200, r.text
+    return r.json()
 
 
-def test_chat_can_be_finished_early_and_free_text_keeps_level_unknown(client):
-    messages = [{"role": "assistant", "text": "q"}, {"role": "user", "text": "It crackles only with headphones"}]
-    result = client.post("/api/checks/chat", json=chat_body(messages=messages, finish=True), headers=HEADERS).json()
-    assert result["done"] and result["summary"]["suggested_level"] is None
-    assert "It crackles only with headphones" in result["summary"]["details"]
+def test_scripted_chat_asks_each_question_then_summarises(client):
+    first = ask(client)
+    assert first["source"] == "local" and first["quick_replies"][3] == "A few hours" and not first["done"]
+    second = ask(client, replies=["A few hours"])
+    assert "percentage" in second["reply"] and not second["done"]
+    done = ask(client, replies=["A few hours", "Often"])
+    s = done["summary"]
+    assert done["done"] and s["suggested_level"] == 3 and s["confidence"] == "high"
+    assert any("A few hours" in d for d in s["details"]) and s["likely_causes"]
 
 
-def test_chat_is_skipped_while_a_safety_risk_is_open(client):
-    result = client.post("/api/checks/chat", json=chat_body(scenario_obs="suspected_risk"), headers=HEADERS).json()
-    assert result["done"] and result["summary"] is None
+def test_after_a_pass_only_one_question_is_asked(client):
+    done = ask(client, answer="pass", replies=["A full day or more"])
+    assert done["done"] and done["summary"]["suggested_level"] == 0
 
 
-def test_chat_rejects_unknown_check_and_long_messages(client):
-    assert client.post("/api/checks/chat", json=chat_body("teleport"), headers=HEADERS).status_code == 422
-    long = [{"role": "user", "text": "x" * 501}]
-    assert client.post("/api/checks/chat", json=chat_body(messages=long), headers=HEADERS).status_code == 422
+def test_context_question_adds_a_cause_not_a_level(client):
+    done = ask(client, check_id="sound", replies=["Crackles when the volume is high", "Headphones have the same problem"])
+    s = done["summary"]
+    assert s["suggested_level"] == 2
+    assert s["likely_causes"] == ["Audio circuit or software, not the speaker"]
 
 
-def test_ai_chat_reply_is_trimmed_and_final_turn_forces_a_summary(configure, monkeypatch):
-    configure(app_mode="live", openai_api_key="sk-test")
+def test_typed_answer_uses_the_local_text_model(client, monkeypatch):
+    from app.services import text_model
 
-    class Fake:
-        def check_chat(self, assessment_id, req, check, final):
-            assert final  # turn 4 is always the last
-            return LLMCheckChat(reply="r" * 900, quick_replies=["a"] * 9, done=False, summary=None)
+    monkeypatch.setattr(text_model, "classify", lambda text, examples: (3, 0.05))
+    s = ask(client, check_id="touch", replies=["มันกดเองมั่วไปหมด"])["summary"]
+    assert s["suggested_level"] == 3 and s["confidence"] == "medium"
+    monkeypatch.setattr(text_model, "classify", lambda text, examples: (None, 0.001))
+    s = ask(client, check_id="touch", replies=["hmm not sure how to say"])["summary"]
+    assert s["suggested_level"] is None and s["confidence"] == "low" and "pick it yourself" in s["explanation"]
 
-    monkeypatch.setattr(openai_provider, "create", lambda: Fake())
+
+def test_chat_can_be_finished_early(client):
+    done = ask(client, replies=["Half a day"], finish=True)
+    assert done["done"] and done["summary"]["suggested_level"] == 2
+
+
+def test_chat_never_calls_a_provider(configure, monkeypatch):
+    configure(app_mode="live")  # no keys: any provider call would fail with 503
+    monkeypatch.setattr(openai_provider, "create", lambda: (_ for _ in ()).throw(AssertionError("provider called")))
     from fastapi.testclient import TestClient
 
     from app.main import app
 
-    history = [{"role": r, "text": "t"} for r in ("assistant", "user") * 3]
-    result = TestClient(app).post("/api/checks/chat", json=chat_body(messages=history), headers=HEADERS).json()
-    assert result["turn"] == 4 and result["done"] and result["summary"]["suggested_level"] is None
-    assert len(result["reply"]) == 500 and result["quick_replies"] == []
+    r = TestClient(app).post("/api/checks/chat", json=chat_body(replies=["A few hours", "Often"]))
+    assert r.status_code == 200 and r.json()["summary"]["suggested_level"] == 3
+
+
+def test_chat_is_skipped_while_a_safety_risk_is_open(client):
+    done = ask(client, scenario_obs="suspected_risk")
+    assert done["done"] and done["summary"] is None
+
+
+def test_chat_rejects_unknown_check_and_long_messages(client):
+    assert client.post("/api/checks/chat", json={**chat_body(), "check_id": "teleport"}).status_code == 422
+    body = {**chat_body(), "messages": [{"role": "user", "text": "x" * 501}]}
+    assert client.post("/api/checks/chat", json=body).status_code == 422
+
+
+def test_missing_text_model_leaves_typed_answers_unclear(monkeypatch, tmp_path):
+    from app.services import text_model
+
+    monkeypatch.setattr(text_model, "MODEL_DIR", tmp_path)
+    text_model._load.cache_clear()
+    try:
+        assert text_model.classify("no sound", [("No sound", 4), ("Clear", 0)]) == (None, 0.0)
+    finally:
+        text_model._load.cache_clear()
+
+
+def test_real_text_model_reads_thai_and_english_when_installed():
+    from app.services import text_model
+
+    if not text_model.available():
+        pytest.skip("Text model not downloaded (ml/get_text_model.sh)")
+    from app.services.check_chat import _read
+    from app.services.standards import CHAT_SCRIPTS
+
+    sound = next(c for c in fc.CHECKS["mobile"] if c.id == "sound")
+    assert _read(CHAT_SCRIPTS["sound"][0], "ไม่มีเสียงออกเลย", sound.anchors)[0] == 4
+    assert _read(CHAT_SCRIPTS["sound"][0], "it crackles when I turn it up", sound.anchors)[0] == 2
 
 
 def test_chat_details_reach_the_outcome_and_the_price_issue():

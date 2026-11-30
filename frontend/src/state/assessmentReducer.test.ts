@@ -138,7 +138,7 @@ describe('levels and follow-up questions', () => {
     key: 0,
     checkId: 'battery',
     seq,
-    result: { reply: 'How long does it last?', quick_replies: ['A day', 'Hours'], done: false, summary: null, turn: 1, source: 'simulated', model: null, ...over },
+    result: { reply: 'How long does it last?', quick_replies: ['A day', 'Hours'], done: false, summary: null, turn: 1, source: 'local', model: null, ...over },
   })
 
   it('keeps the chat history and applies the summary with its details', () => {

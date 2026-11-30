@@ -71,3 +71,18 @@ class GradeResult(BaseModel):
     # True when some checks are unknown or damage is disputed: the grade may be better or worse.
     provisional: bool
     provisional_reasons: list[str] = []
+
+
+class ScriptOption(BaseModel):
+    text: str
+    level: int
+    cause: str | None = None  # a possible cause this answer points to (never a diagnosis)
+
+
+class ScriptQuestion(BaseModel):
+    """One scripted chat question. Each tap answer maps to a level, so no AI is needed to rate it.
+    "level" questions rate how bad it is; "context" questions only add details and possible causes."""
+
+    question: str
+    options: list[ScriptOption]
+    role: Literal["level", "context"] = "level"

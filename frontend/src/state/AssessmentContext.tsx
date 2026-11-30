@@ -31,7 +31,7 @@ interface AssessmentActions {
   setAccessoryCheck(checkId: string, accessory: AccessoryCheck): void
   setCheckLevel(checkId: string, level: number | null): void
   setMeasurement(checkId: string, measureId: string, value: number | null): void
-  /** Sends a message in the chat about one check (null text starts the chat), or asks to wrap up. */
+  /** Next step in the local chat about one check (null text starts it), or asks it to wrap up. */
   sendChat(checkId: string, text: string | null, finish?: boolean): void
   applyChatSummary(checkId: string): void
   submitChecks(): void

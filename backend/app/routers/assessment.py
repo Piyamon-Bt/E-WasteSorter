@@ -164,15 +164,10 @@ def check_evaluate(req: EvaluateRequest):
 
 
 @router.post("/checks/chat", response_model=CheckChatResult)
-def check_chat_reply(
-    req: CheckChatRequest,
-    x_assessment_id: str = Header(..., min_length=8, max_length=64),
-    x_mock_scenario: str | None = Header(None),
-):
-    """One AI reply in the chat about a functional check (a question, or the final summary)."""
+def check_chat_reply(req: CheckChatRequest):
+    """Next step in the chat about a functional check: a scripted question, or the summary.
+    Runs locally (scripted questions + local text model): no AI provider, no cost."""
     try:
-        return check_chat.chat(get_settings(), x_assessment_id, req, x_mock_scenario)
+        return check_chat.chat(req)
     except check_chat.UnknownCheck as exc:
         raise HTTPException(422, {"message": str(exc)}) from exc
-    except ProviderError as exc:
-        raise _provider_http_error(exc, "check_chat") from exc

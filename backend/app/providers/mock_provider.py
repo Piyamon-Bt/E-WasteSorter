@@ -23,7 +23,6 @@ from ..schemas.physical import (
     Observation,
     PhysicalAssessment,
 )
-from ..schemas.functional import CheckChatRequest, CheckSummary
 from .errors import ProviderError
 
 MOCK_MODEL = "mock-fixture"
@@ -228,35 +227,3 @@ def find_services(req: ServicesRequest, scenario: str) -> ServicesResult:
         issues=[],
         attribution="Simulated listings. These businesses do not exist.",
     )
-
-
-# Simulated chat. Options are ordered best → worst; the chosen option's index sets the level.
-MOCK_QUESTIONS = {
-    "battery": ("How long does a full charge last with normal use?",
-                ["A full day or more", "Most of the day", "Half a day", "A few hours", "It dies without the charger"]),
-    "charging": ("What happens when you connect the charger?",
-                 ["Charges normally", "Charges slowly", "Only at a certain cable angle", "Starts, then stops", "Nothing happens"]),
-    "display": ("What do you see on the screen?",
-                ["Clear image", "A few dots", "Lines or spots, still readable", "Large dead areas", "No image"]),
-    "microphone_camera": ("How do photos from the camera look?",
-                          ["Sharp", "Slightly soft in low light", "Blurry or with spots", "One camera does not open", "No camera works"]),
-}
-DEFAULT_QUESTION = ("How often does the problem happen?",
-                    ["Never now", "Rarely", "Sometimes", "Most of the time", "Always"])
-
-
-def check_chat(req: CheckChatRequest, check_id: str, turn: int, final: bool) -> tuple[str, list[str], CheckSummary | None]:
-    """Turn 1 asks one simulated question; the next turn (or a finish request) summarises from the chosen option."""
-    question, options = MOCK_QUESTIONS.get(check_id, DEFAULT_QUESTION)
-    user_texts = [m.text for m in req.messages if m.role == "user"]
-    if turn == 1 and not final:
-        return f"{question} (simulated)", options, None
-    chosen = next((t for t in reversed(user_texts) if t in options), None)
-    level = options.index(chosen) if chosen else None
-    summary = CheckSummary(
-        suggested_level=level, details=user_texts[-3:], likely_causes=["Simulated cause (not a diagnosis)"],
-        explanation="Simulated summary from your answers." if level is not None
-        else "Simulated: your answers do not match a level, so the level stays unknown.",
-        confidence="medium" if level is not None else "high",
-    )
-    return "Thanks, that helps. Here is what I noted (simulated).", [], summary

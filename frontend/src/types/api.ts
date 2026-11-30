@@ -229,7 +229,8 @@ export interface CheckChatResult {
   done: boolean
   summary: CheckSummary | null
   turn: number
-  source: ResultSource
+  /** Scripted questions + a local text model: no AI provider, no cost. */
+  source: 'local'
   model: string | null
 }
 
