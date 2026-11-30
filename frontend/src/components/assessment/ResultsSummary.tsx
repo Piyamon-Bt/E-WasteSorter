@@ -1,4 +1,4 @@
-import { Check, Download, ExternalLink, Loader2, Printer } from 'lucide-react'
+import { ArrowRight, Check, Download, Loader2, Printer, Recycle } from 'lucide-react'
 import { useState } from 'react'
 import { viewLabel } from '../../content/devices'
 import {
@@ -9,7 +9,6 @@ import {
   kindLabels,
   kindOrder,
   priceTypeLabels,
-  serviceCategoryLabels,
 } from '../../content/labels'
 import { effectiveObservation, hasOpenRisk, isWithdrawn } from '../../lib/observations'
 import { useAssessment } from '../../state/AssessmentContext'
@@ -19,6 +18,7 @@ import { Button } from '../ui/Button'
 import { toneClasses, type Tone } from '../../lib/tones'
 import { StatusPill } from '../ui/StatusPill'
 import { ResultsGlance } from './ResultsGlance'
+import { PriceCards, ShopCards } from './MarketCards'
 import { actionIcons, priceTypeIcons } from '../../content/icons'
 import { InfoTip } from '../ui/InfoTip'
 import { GradeCard, RepairAdviceList } from './RepairAdviceList'
@@ -92,71 +92,86 @@ function OptionCard({ option, badges }: { option: ActionOption; badges: string[]
         </div>
       </div>
       <p className="mt-1 text-[15px] text-ink">{option.summary}</p>
-      {option.sale_channels.length > 0 && (
-        <div className="mt-3">
-          <p className="text-[13px] tracking-[0.06em] text-muted uppercase">Prices found</p>
-          <ul className="mt-1 space-y-0.5 text-[14px] text-ink">
-            {option.sale_channels.map((c) => {
-              const PIcon = priceTypeIcons[c.price_type]
-              return (
-              <li key={c.price_type + c.device_state}>
-                <PIcon aria-hidden className="mr-1.5 inline size-3.5 align-[-2px] text-muted" />
-                {priceTypeLabels[c.price_type]} ({c.device_state.replaceAll('_', ' ')}): {formatMoney(c.range)}{' '}
-                <span className="text-muted">
-                  ({c.records} record{c.records === 1 ? '' : 's'}){c.used_for_calculation ? ' · used below' : ''}
-                </span>
-                {c.note && <span className="block text-[13px] text-muted">{c.note}</span>}
-              </li>
-              )
-            })}
-          </ul>
+
+      <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-2 rounded-md bg-faint px-4 py-3">
+        <div>
+          <p className="flex items-center gap-1 text-[13px] text-muted">
+            {isSale ? 'You keep' : option.action === 'recycle' ? 'Value' : 'You save (not cash)'}
+            <InfoTip term={isSale ? 'net' : 'avoided_cost'} label={isSale ? 'You keep' : 'You save'} />
+          </p>
+          {(isSale ? option.net_proceeds : option.avoided_cost) ? (
+            <p className="text-[22px] font-semibold text-ink tabular-nums">
+              {formatMoney(isSale ? option.net_proceeds : option.avoided_cost)}
+            </p>
+          ) : (
+            <p className="text-[15px] text-muted">Not enough price data</p>
+          )}
         </div>
-      )}
-      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[14px]">
-        {isSale && (
-          <>
-            <dt className="text-muted">Sale price</dt>
-            <dd className="text-ink">{formatMoney(option.gross_sale)}</dd>
-          </>
+        {(isSale || option.action.startsWith('repair')) && (
+          <p className="pb-1 text-[13px] text-muted tabular-nums">
+            {isSale && <>Sale {formatMoney(option.gross_sale)}</>}
+            {option.action.startsWith('repair') && (
+              <>
+                {isSale ? ' − ' : ''}Repair {formatMoney(option.repair_cost)}
+                {option.repair_cost && !option.repair_cost_complete && ' (incomplete)'}
+              </>
+            )}
+          </p>
         )}
-        {option.action.startsWith('repair') && (
-          <>
-            <dt className="text-muted">Repair cost</dt>
-            <dd className="text-ink">
-              {formatMoney(option.repair_cost)}
-              {option.repair_cost && !option.repair_cost_complete && <span className="text-muted"> (incomplete)</span>}
-            </dd>
-          </>
-        )}
-        {isSale ? (
-          <>
-            <dt className="flex items-center gap-1 text-muted">You keep <InfoTip term="net" label="You keep" /></dt>
-            <dd className="text-[16px] font-semibold text-ink">{formatMoney(option.net_proceeds)}</dd>
-          </>
-        ) : option.action !== 'recycle' ? (
-          <>
-            <dt className="flex items-center gap-1 text-muted">You save <InfoTip term="avoided_cost" label="You save" /></dt>
-            <dd className="text-[16px] font-semibold text-ink">{formatMoney(option.avoided_cost)}</dd>
-          </>
-        ) : null}
-      </dl>
-      <p className="mt-2 text-[13px] text-muted">{option.financial_note}</p>
-      {[
-        ['Before you do this', option.prerequisites],
-        ['Keep in mind', option.tradeoffs],
-        ['Not certain', option.uncertainty],
-      ].map(([title, items]) =>
-        (items as string[]).length ? (
-          <div key={title as string} className="mt-3">
-            <p className="text-[13px] tracking-[0.06em] text-muted uppercase">{title as string}</p>
-            <ul className="mt-1 space-y-1 text-[14px] text-ink">
-              {(items as string[]).map((x) => (
-                <li key={x}>– {x}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null,
+      </div>
+
+      {option.prerequisites[0] && (
+        <p className="mt-3 flex gap-2 text-[14px] text-ink">
+          <ArrowRight aria-hidden className="mt-0.5 size-4 shrink-0 text-accent" />
+          <span>
+            <span className="text-muted">First: </span>
+            {option.prerequisites[0]}
+          </span>
+        </p>
       )}
+
+      <details className="mt-2 text-[14px]">
+        <summary className="min-h-9 cursor-pointer py-1 text-accent">More details</summary>
+        <div className="space-y-3 pt-1">
+          {option.sale_channels.length > 0 && (
+            <div>
+              <p className="text-[13px] text-muted">Prices found</p>
+              <ul className="mt-1 space-y-0.5 text-ink">
+                {option.sale_channels.map((c) => {
+                  const PIcon = priceTypeIcons[c.price_type]
+                  return (
+                    <li key={c.price_type + c.device_state}>
+                      <PIcon aria-hidden className="mr-1.5 inline size-3.5 align-[-2px] text-muted" />
+                      {priceTypeLabels[c.price_type]} ({c.device_state.replaceAll('_', ' ')}): {formatMoney(c.range)}{' '}
+                      <span className="text-muted">
+                        ({c.records} record{c.records === 1 ? '' : 's'}){c.used_for_calculation ? ' · used' : ''}
+                      </span>
+                      {c.note && <span className="block text-[13px] text-muted">{c.note}</span>}
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          )}
+          {[
+            ['Before you do this', option.prerequisites.slice(1)],
+            ['Keep in mind', option.tradeoffs],
+            ['Not certain', option.uncertainty],
+          ].map(([title, items]) =>
+            (items as string[]).length ? (
+              <div key={title as string}>
+                <p className="text-[13px] text-muted">{title as string}</p>
+                <ul className="mt-1 space-y-1 text-ink">
+                  {(items as string[]).map((x) => (
+                    <li key={x}>– {x}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null,
+          )}
+          <p className="text-[13px] text-muted">{option.financial_note}</p>
+        </div>
+      </details>
     </li>
   )
 }
@@ -342,88 +357,45 @@ export function ResultsSummary() {
           <p className="text-[15px] text-muted">{research.status === 'processing' ? 'Searching…' : 'Not available.'}</p>
         ) : (
           <>
-            <p className="text-[14px] text-muted">
-              {prices.country} · {prices.identity_label} · retrieved {formatDate(prices.retrieved_at)} · {prices.source}
+            <p className="flex flex-wrap gap-1.5 text-[13px]">
+              <span className="rounded-full bg-faint px-2.5 py-0.5 text-ink">{prices.identity_label}</span>
+              <span className="rounded-full bg-faint px-2.5 py-0.5 text-ink">{prices.country}</span>
+              <span className="rounded-full bg-faint px-2.5 py-0.5 text-muted">{formatDate(prices.retrieved_at)}</span>
+              {prices.source === 'simulated' && <span className="rounded-full bg-faint px-2.5 py-0.5 text-muted">simulated</span>}
             </p>
             <Issues issues={prices.issues} />
-            {prices.notes.map((n) => (
-              <p key={n} className="text-[15px] text-ink">
-                {n}
-              </p>
-            ))}
-            {prices.records.length > 0 && (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-[14px] [overflow-wrap:anywhere]">
-                  <thead className="text-muted">
-                    <tr>
-                      <th className="py-2 pr-3 font-normal">Price type</th>
-                      <th className="py-2 pr-3 font-normal">Item</th>
-                      <th className="py-2 pr-3 font-normal">Price</th>
-                      <th className="py-2 pr-3 font-normal">
-                        <span className="inline-flex items-center gap-1">Match <InfoTip term="match" label="Match" /></span>
-                      </th>
-                      <th className="py-2 font-normal">Source</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {prices.records.map((r, i) => (
-                      <tr key={i} className="border-t border-line align-top">
-                        <td className="py-2 pr-3">
-                          <span className="inline-flex items-start gap-1.5">
-                            {(() => {
-                              const TIcon = priceTypeIcons[r.price_type]
-                              return <TIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted" />
-                            })()}
-                            {priceTypeLabels[r.price_type]}
-                          </span>
-                        </td>
-                        <td className="py-2 pr-3">
-                          {r.item}
-                          <span className="block text-[12px] text-muted">
-                            {r.device_state.replaceAll('_', ' ')}
-                            {r.condition_grade !== 'unspecified' ? ` · grade ${r.condition_grade}` : ''}
-                            {r.part_quality !== 'not_applicable' ? ` · ${r.part_quality} part` : ''}
-                            {r.applies_to ? ' · deduction for one issue' : ''}
-                          </span>
-                        </td>
-                        <td className="py-2 pr-3 whitespace-nowrap">
-                          {formatMoney({ min: r.amount_min, max: r.amount_max, currency: r.currency })}
-                        </td>
-                        <td className="py-2 pr-3">
-                          {r.match_level}
-                          <span className="block text-[12px] text-muted">{r.matching_conditions}</span>
-                        </td>
-                        <td className="py-2">
-                          <a href={r.source_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline">
-                            {r.simulated ? 'Simulated source' : r.source_title || 'Source'} <ExternalLink aria-hidden className="size-3" />
-                          </a>
-                          <span className="block text-[12px] text-muted">
-                            {formatDate(r.retrieved_at)}. {r.limitations}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            {prices.records.length > 0 ? (
+              <PriceCards records={prices.records} />
+            ) : (
+              <p className="text-[15px] text-muted">No local prices for this model were found.</p>
+            )}
+            {prices.notes.length > 0 && (
+              <details className="text-[14px]">
+                <summary className="min-h-9 cursor-pointer py-1 text-accent">Notes from the price search ({prices.notes.length})</summary>
+                <ul className="mt-1 space-y-1 text-muted">
+                  {prices.notes.map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
+                </ul>
+              </details>
             )}
             {prices.channels.some((c) => c.status === 'insufficient_data') && (
-              <p className="text-[14px] text-muted">
-                Insufficient data:{' '}
+              <p className="text-[13px] text-muted">
+                Not found:{' '}
                 {prices.channels.filter((c) => c.status === 'insufficient_data').map((c) => priceTypeLabels[c.price_type]).join(', ')}.
               </p>
             )}
             {prices.repair_scenarios.length > 0 && (
-              <div>
-                <p className="text-[15px] font-medium text-ink">Possible repair scenarios (not diagnoses)</p>
-                <ul className="mt-1 space-y-1 text-[14px] text-ink">
+              <details className="text-[14px]">
+                <summary className="min-h-9 cursor-pointer py-1 text-accent">Repairs we priced ({prices.repair_scenarios.length})</summary>
+                <ul className="mt-1 space-y-1 text-ink">
                   {prices.repair_scenarios.map((s) => (
                     <li key={s.id}>
-                      {s.title} <span className="text-muted">— may address: {s.needs.join('; ')}</span>
+                      {s.title} <span className="text-muted">— for: {s.needs.join('; ')} (a possibility, not a diagnosis)</span>
                     </li>
                   ))}
                 </ul>
-              </div>
+              </details>
             )}
           </>
         )}
@@ -440,34 +412,9 @@ export function ResultsSummary() {
             {services.services.length === 0 && !services.issues.length && (
               <p className="text-[15px] text-muted">No matching services found in {services.area_label}.</p>
             )}
-            <ul className="space-y-4">
-              {services.services.map((s, i) => (
-                <li key={s.place_id ?? i} className="text-[15px]">
-                  <p className="font-medium text-ink">
-                    {s.name} <span className="text-[13px] font-normal text-muted">· {serviceCategoryLabels[s.category]}</span>
-                  </p>
-                  <p className="text-ink">{s.address}</p>
-                  <p className="text-[14px] text-muted">
-                    {[s.phone, s.distance_km != null ? `${s.distance_km} km straight-line` : null].filter(Boolean).join(' · ')}
-                  </p>
-                  <p className="text-[13px] text-muted">{s.relevance}</p>
-                  <p className="flex flex-wrap gap-x-4 text-[14px]">
-                    {s.maps_url && (
-                      <a href={s.maps_url} target="_blank" rel="noopener noreferrer" className="underline">
-                        Open in Google Maps
-                      </a>
-                    )}
-                    {s.website && (
-                      <a href={s.website} target="_blank" rel="noopener noreferrer" className="underline">
-                        Website
-                      </a>
-                    )}
-                  </p>
-                </li>
-              ))}
-            </ul>
+            {services.services.length > 0 && <ShopCards services={services.services} />}
             {services.notes.map((n) => (
-              <p key={n} className="text-[14px] text-muted">
+              <p key={n} className="text-[13px] text-muted">
                 {n}
               </p>
             ))}
@@ -508,11 +455,16 @@ export function ResultsSummary() {
             {recommendation.rankings_differ && <p className="text-[15px] text-ink">{recommendation.rankings_differ}</p>}
             {recommendation.disposal_guidance.length > 0 && (
               <div>
-                <p className="text-[15px] font-medium text-ink">General disposal guidance</p>
-                <p className="text-[13px] text-muted">Not a recommendation; shown for when you decide a device has reached end of life.</p>
-                <ul className="mt-1 space-y-1 text-[14px] text-ink">
+                <p className="flex items-center gap-2 text-[15px] font-medium text-ink">
+                  <Recycle aria-hidden className="size-4 text-muted" />
+                  {recommendation.grade?.grade === 'D' ? 'Selling it for parts, or recycling it' : 'If you later want to get rid of it'}
+                </p>
+                <ul className="mt-2 space-y-1.5 text-[14px] text-ink">
                   {recommendation.disposal_guidance.map((g) => (
-                    <li key={g}>– {g}</li>
+                    <li key={g} className="flex gap-2">
+                      <ArrowRight aria-hidden className="mt-0.5 size-4 shrink-0 text-muted" />
+                      {g}
+                    </li>
                   ))}
                 </ul>
               </div>

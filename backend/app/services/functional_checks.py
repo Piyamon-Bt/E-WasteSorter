@@ -24,6 +24,9 @@ CHECKS: dict[str, list[CheckDefinition]] = {
     "mobile": [
         CheckDefinition(id="power_on", label="Power on", depends_on_power=False,
                         instructions="Press and hold the power button for up to 10 seconds. Does the phone start (logo or screen lights up)?"),
+        CheckDefinition(id="account_lock", label="Account sign-out", depends_on_power=True,
+                        instructions="Can you sign out of the iCloud, Google or Samsung account on it? (iPhone: Settings → your name → Sign Out. "
+                                     "Android: Settings → Accounts → Remove.) Shops cannot resell a phone still locked to an account."),
         CheckDefinition(id="charging", label="Charging", depends_on_power=False,
                         instructions="Connect a charger and cable you know work for 10 minutes. Does a charging indicator appear? Choose Unable to test if you have no charger."),
         CheckDefinition(id="battery", label="Battery", depends_on_power=True,
@@ -42,6 +45,9 @@ CHECKS: dict[str, list[CheckDefinition]] = {
     "laptop": [
         CheckDefinition(id="power_on", label="Power on", depends_on_power=False,
                         instructions="Press the power button. Does the laptop start (lights, fan, logo)? Try with the charger connected if the battery may be empty."),
+        CheckDefinition(id="account_lock", label="Account sign-out", depends_on_power=True,
+                        instructions="Can you sign out of the Apple ID (and turn off Find My Mac) or Microsoft account on it, and do you know "
+                                     "the login password? Shops cannot resell a laptop still locked to an account."),
         CheckDefinition(id="charging", label="Charging", depends_on_power=False,
                         instructions="Connect a charger you know works. Does a charging light or battery indicator show charging? Choose Unable to test if you have no charger."),
         CheckDefinition(id="battery", label="Battery", depends_on_power=True,

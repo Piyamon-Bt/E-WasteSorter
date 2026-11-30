@@ -152,6 +152,15 @@ CHECK_SCALES: list[CheckLevelScale] = [
         "Starts rarely, or shuts down soon after starting.",
         "Does not start at all.",
     ]),
+    # From buyback practice: a device locked to an account (iCloud / Google / Samsung, Activation Lock) cannot be
+    # resold, so shops pay only parts or scrap value. Level 4 therefore means grade D.
+    CheckLevelScale(check_id="account_lock", core=True, anchors=[
+        "Signed out of every account; Find My is off.",
+        "Still signed in, but you know the password and can sign out.",
+        "Signed in to an old account; you need to recover the password first.",
+        "A work or school management profile is installed that you cannot remove.",
+        "Locked to an account you cannot access, or reported lost or stolen.",
+    ]),
     CheckLevelScale(check_id="charging", core=True, anchors=[
         "Charges normally.",
         "Charges, but noticeably slower than expected.",

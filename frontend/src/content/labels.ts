@@ -98,6 +98,7 @@ export function levelTone(level: number | null | undefined): Tone {
 
 export const adviceLabels: Record<AdviceKind, { label: string; tone: Tone }> = {
   inspect_first: { label: 'Inspect first', tone: 'bad' },
+  unlock_first: { label: 'Sign out first', tone: 'bad' },
   repair: { label: 'Repair to keep using', tone: 'warn' },
   worth_for_resale: { label: 'Worth repairing before selling', tone: 'good' },
   depends_on_option: { label: 'Depends on the repair option', tone: 'warn' },

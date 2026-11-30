@@ -130,7 +130,7 @@ Body: `AssessmentSnapshot`, which has `device_type`, `physical`, `reviews`, `fun
 - `financial_ranking` and `resource_ranking`: each has `order` (definitive), `conditional` (numbers on incomplete evidence), `unranked`, `explanation` and `complete`.
 - `disposal_guidance[]` — general end-of-life guidance, kept separate from the options.
 - `grade` — the device grade (as from `/api/grade`). As-is resale prefers prices for that exact grade, then a working-device price minus published deductions (conditional), then the older condition channels.
-- `repair_advice[]` — one entry per issue, most important first (`priority` 1 safety, 2 function, 3 appearance): `advice` (`inspect_first`, `repair`, `worth_for_resale`, `depends_on_option`, `not_worth_for_resale`, `optional`, `not_needed`, `get_quote`), `reason`, `level`/`level_text`, `repair_cost`, `repair_options`, `grade_now`/`grade_after`, `value_now`/`value_after`/`value_gain`.
+- `repair_advice[]` — one entry per issue, most important first (`priority` 1 safety, 2 function, 3 appearance): `advice` (`inspect_first`, `unlock_first`, `repair`, `worth_for_resale`, `depends_on_option`, `not_worth_for_resale`, `optional`, `not_needed`, `get_quote`), `reason`, `level`/`level_text`, `repair_cost`, `repair_options`, `grade_now`/`grade_after`, `value_now`/`value_after`/`value_gain`.
 - `safety.risks[].status` (from `/api/checks/plan`) can also be `identified_in_follow_up`.
 - `safety_constrained`, `conditional_findings`, `rankings_differ` and `disclaimers`.
 

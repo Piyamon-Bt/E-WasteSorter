@@ -332,3 +332,21 @@ def test_location_and_identity_inputs_are_bounded(client):
     identity = {"status": "confirmed", "brand": "A" * 81}
     r = client.post("/api/market/prices", json={"device_type": "mobile", "identity": identity, "country": "TH"}, headers=HEADERS)
     assert r.status_code == 422
+
+
+def test_device_locked_to_an_account_is_grade_d_with_unlock_advice_and_parts_guidance():
+    answers = all_pass(account_lock=CheckResponse(check_id="account_lock", answer="fail", level=4))
+    result = recommendations.recommend(snapshot_with([record("buyback_offer", 7000, 8000, grade="A")], answers))
+    assert result.grade.grade == "D"
+    lock = next(a for a in result.repair_advice if a.issue_id == "check:account_lock")
+    assert lock.advice == "unlock_first" and "parts" in lock.reason
+    assert any("Locked to an account" in f for f in result.conditional_findings)
+    assert any("for parts" in g for g in result.disposal_guidance)
+    assert any("Do not remove" in g for g in result.disposal_guidance)  # never tell users to remove the battery
+
+
+def test_sale_options_ask_to_sign_out_and_reset_first():
+    result = recommendations.recommend(snapshot_with([record("buyback_offer", 7000, 8000, "working")], all_pass()))
+    resale = next(o for o in result.options if o.action == "resell_as_is")
+    assert "sign out of iCloud / Google / Samsung" in resale.prerequisites[0]
+    assert not any("for parts" in g for g in result.disposal_guidance)  # parts guidance only for grade D

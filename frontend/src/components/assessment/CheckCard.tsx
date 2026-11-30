@@ -6,6 +6,7 @@ import {
   Check,
   CircleHelp,
   Keyboard,
+  LockKeyhole,
   Monitor,
   MousePointer2,
   Pointer,
@@ -25,6 +26,7 @@ import { MeasureInput } from './MeasureInput'
 
 const checkIcons: Record<string, LucideIcon> = {
   power_on: Power,
+  account_lock: LockKeyhole,
   charging: BatteryCharging,
   battery: Battery,
   display: Monitor,

@@ -432,6 +432,7 @@ export interface RecommendationResult {
 
 export type AdviceKind =
   | 'inspect_first'
+  | 'unlock_first'
   | 'repair'
   | 'worth_for_resale'
   | 'depends_on_option'

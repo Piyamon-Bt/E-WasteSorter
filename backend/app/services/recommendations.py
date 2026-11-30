@@ -437,7 +437,11 @@ def repair_advice(issues, provisional, power_failed, current: GradeResult, scena
         same_grade = after.grade == current.grade
         no_grade_change = (f"On its own it does not change the grade: it stays {current.grade} because "
                            + after.reasons[0][:1].lower() + after.reasons[0][1:]) if same_grade else ""
-        if i.kind == "safety":
+        if i.id == "check:account_lock":
+            advice = "unlock_first"
+            reason = ("Sign out of the account (and turn off Find My) before anything else: a locked device sells only for parts. "
+                      "If you cannot, contact Apple, Google or Samsung support with proof of purchase.")
+        elif i.kind == "safety":
             advice, reason = "inspect_first", "A suspected safety risk must be inspected by a professional before anything else."
         elif not failed_unrated and i.level <= 1:
             advice, reason = "not_needed", "Minor (level 1): it does not change the grade, so repairing it rarely pays off."
@@ -487,11 +491,22 @@ TITLES = {
     "repair_then_resell": "Fix it, then sell",
     "recycle": "Recycle",
 }
+SELL_PREP = ("Back up, sign out of iCloud / Google / Samsung (turn off Find My), then factory reset and remove SIM and "
+             "memory cards. A device still locked to an account sells only for parts.")
 RESOURCE_ORDER = ["reuse", "repair_then_reuse", "repair_then_resell", "resell_as_is", "recycle"]
 DISPOSAL_GUIDANCE = [
     "If you later decide the device has reached end of life, use a certified e-waste collection point or a "
     "manufacturer or retailer take-back programme. Do not put it in household waste.",
     "Back up and erase your data, sign out of accounts and remove SIM or memory cards first where possible.",
+]
+# From buyback practice: broken devices are bought per device for parts (popular models) or by weight as scrap
+# (the value of the board's metals). The battery is hazardous and is never to be removed by the user here.
+PARTS_GUIDANCE = [
+    "A device that does not work can still be sold: per device for parts (popular models such as recent iPhone or "
+    "Samsung phones), or by weight as e-waste scrap. Mobile repair shops and e-waste buyers usually pay more than "
+    "general scrap dealers, so compare offers.",
+    "Do not remove, puncture or bend the battery yourself. Tell the buyer the battery is inside; scrap buyers often "
+    "deduct its weight or remove it themselves because it needs special handling.",
 ]
 BATTERY_GUIDANCE = (
     "With a suspected battery issue: do not charge it, keep it away from heat, and tell the collection point or "
@@ -621,7 +636,7 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
             # Unknown function: show both condition scenarios instead of one merged value.
             scenarios_by_state = channel_estimates(records, "working", currency) + channel_estimates(records, "damaged_or_faulty", currency)
             option("resell_as_is", "Sell the device in its current condition with an honest description.",
-                   prereq=["Back up and erase your data; remove accounts and SIM/memory cards.", "Check how it works so it can be described honestly."],
+                   prereq=[SELL_PREP, "Check how it works so it can be described honestly."],
                    tradeoffs=["Buyer takes on any repair."],
                    uncertainty=unknown_func + ["The sale value depends on whether it works; both condition scenarios are shown."],
                    sale_channels=scenarios_by_state, gross_sale=None, repair_cost=None, net_proceeds=None, avoided_cost=None,
@@ -632,7 +647,7 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
             summary = ("Sell as not working / for parts, stating that it does not power on." if power_failed
                        else "Sell the device in its current condition with an honest description.")
             option("resell_as_is", summary,
-                   prereq=["Back up and erase your data; remove accounts and SIM/memory cards."] if not power_failed else ["Describe the fault honestly."],
+                   prereq=[SELL_PREP] if not power_failed else ["Describe the fault honestly."],
                    tradeoffs=["Buyer takes on any repair."] if not power_failed else ["Lower price than a working device."],
                    uncertainty=unknown_func + (["Cause of the power failure is unknown."] if power_failed else []),
                    sale_channels=as_is_channels, sale_basis=chosen.price_type if chosen else None,
@@ -683,6 +698,9 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
             "the device on may still make sense; this alone does not mean the device has reached end of life."
         )
 
+    lock = next((i for i in issues if i.id == "check:account_lock" and (i.level or 0) >= 4), None)
+    if lock:
+        findings.append("Locked to an account: shops cannot resell it, so they pay only parts or scrap value until it is unlocked.")
     if safety.blocked:
         findings.append("A suspected safety risk limits the options: no reuse or as-is resale before inspection.")
 
@@ -749,7 +767,8 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
         options=options, financial_ranking=financial, resource_ranking=resource,
         safety_constrained=safety.blocked, conditional_findings=findings,
         rankings_differ=differ, disclaimers=disclaimers,
-        disposal_guidance=DISPOSAL_GUIDANCE + ([BATTERY_GUIDANCE] if safety.blocked else []),
+        disposal_guidance=(PARTS_GUIDANCE if current_grade.grade == "D" else []) + DISPOSAL_GUIDANCE
+        + ([BATTERY_GUIDANCE] if safety.blocked else []),
         grade=current_grade,
         repair_advice=repair_advice(issues, provisional, power_failed_any, current_grade, scenarios, records, currency),
     )

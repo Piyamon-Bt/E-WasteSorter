@@ -73,7 +73,7 @@ class Ranking(BaseModel):
 
 
 AdviceKind = Literal[
-    "inspect_first", "repair", "worth_for_resale", "depends_on_option", "not_worth_for_resale", "optional", "not_needed", "get_quote"
+    "inspect_first", "unlock_first", "repair", "worth_for_resale", "depends_on_option", "not_worth_for_resale", "optional", "not_needed", "get_quote"
 ]
 
 

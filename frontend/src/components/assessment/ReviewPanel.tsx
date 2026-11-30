@@ -1,4 +1,4 @@
-import { AlertTriangle, ImagePlus, Loader2 } from 'lucide-react'
+import { AlertTriangle, ImagePlus, Loader2, UserRoundPen } from 'lucide-react'
 import { useState } from 'react'
 import { viewLabel } from '../../content/devices'
 import { kindLabels, kindOrder, levelNames, levelTone, responseLabels } from '../../content/labels'
@@ -42,7 +42,6 @@ function ObservationCard({ observation }: { observation: Observation }) {
   const standards = useStandards()
   const rated = shown.kind === 'cosmetic_wear' || shown.kind === 'physical_damage'
   const scale = standards?.parts.find((p) => p.id === shown.part_category) ?? standards?.parts.find((p) => p.id === 'other')
-  const [changingLevel, setChangingLevel] = useState(false)
 
   async function addExtra(files: File[]) {
     const { photos: added, errors } = await preparePhotos(files, 'followup', MAX_EXTRA - review.extraPhotos.length)
@@ -120,27 +119,36 @@ function ObservationCard({ observation }: { observation: Observation }) {
             options={responseOptions}
             onChange={(r) => actions.respond(observation.id, r)}
           />
-          {rated && scale && (review.response === 'disagree' || review.response === 'unsure' || changingLevel || review.userSeverity !== null) && (
-            <div className="space-y-2">
+          {rated && scale && (
+            <section aria-label="Set your own level" className="space-y-3 rounded-lg border border-dashed border-line p-4">
+              <div className="flex items-start gap-3">
+                <UserRoundPen aria-hidden className="mt-0.5 size-5 shrink-0 text-accent" />
+                <div>
+                  <p className="text-[15px] font-medium text-ink">Don’t agree with the AI’s level? Set your own</p>
+                  <p className="text-[14px] text-muted">
+                    {shown.severity !== null
+                      ? `The AI rated this level ${shown.severity} (${levelNames[shown.severity]}). `
+                      : 'The AI could not rate this from the photos. '}
+                    Look at your device and pick the row that fits. Your choice is used for the grade and price.
+                  </p>
+                </div>
+              </div>
               <LevelPicker
-                legend="How bad is it on your device?"
-                hint={`Same scale the AI used for “${scale.label}”. Your level is used for the grade and price.`}
+                legend={`Level guide · ${scale.label}`}
                 anchors={scale.anchors}
                 value={review.userSeverity ?? shown.severity}
                 suggested={shown.severity}
                 onChange={(level) => actions.setUserSeverity(observation.id, level === shown.severity ? null : level)}
               />
               {review.userSeverity !== null && (
-                <Button variant="quiet" className="-ml-3" onClick={() => actions.setUserSeverity(observation.id, null)}>
-                  Use the AI's level
-                </Button>
+                <p className="flex flex-wrap items-center gap-2 text-[14px] text-ink">
+                  You changed it to level {review.userSeverity} ({levelNames[review.userSeverity]}).
+                  <Button variant="quiet" className="-ml-1" onClick={() => actions.setUserSeverity(observation.id, null)}>
+                    Use the AI’s level instead
+                  </Button>
+                </p>
               )}
-            </div>
-          )}
-          {rated && scale && review.response === 'agree' && !changingLevel && review.userSeverity === null && (
-            <Button variant="quiet" className="-ml-3" onClick={() => setChangingLevel(true)}>
-              Change the level
-            </Button>
+            </section>
           )}
           <label className="block text-[14px] text-muted">
             Explain (optional)

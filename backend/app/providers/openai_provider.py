@@ -109,6 +109,8 @@ Rules:
   Use grade A–D only when the page states a grade or a matching condition description; otherwise "unspecified".
 - The brief gives the device grade and rated issues. Look for offers for that grade, and for each issue look for a shop's
   published deduction (price_type "deduction", set applies_to to the issue id). Deductions must come from the page, never estimated.
+- For grade D (or a device that does not power on, or is locked to an account), look for "for parts" / broken-device
+  buyback offers per device. Scrap prices per kilogram can be mentioned in notes, but are not price records.
 - Never adjust a price yourself for the user's condition. Report what the page says; the app does the arithmetic.
 {SAFETY_RULES}
 Reply with one JSON object only, no prose, in this shape:
