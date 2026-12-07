@@ -43,6 +43,27 @@ function ObservationCard({ observation }: { observation: Observation }) {
   const rated = shown.kind === 'cosmetic_wear' || shown.kind === 'physical_damage'
   const scale = standards?.parts.find((p) => p.id === shown.part_category) ?? standards?.parts.find((p) => p.id === 'other')
 
+  // Which row of the level guide is selected, from the saved review.
+  const chosenLevel =
+    review.response === 'disagree' ? 0
+    : review.response === 'agree' ? (review.userSeverity ?? shown.severity)
+    : null
+  function chooseLevel(level: number) {
+    if (level === 0 && shown.severity !== 0) {
+      actions.setUserSeverity(observation.id, null)
+      actions.respond(observation.id, 'disagree') // not on my device: recorded as disputed, re-check offered
+    } else {
+      actions.setUserSeverity(observation.id, level === shown.severity ? null : level)
+      actions.respond(observation.id, 'agree')
+    }
+  }
+  const reviewSummary =
+    review.response === 'disagree' ? 'You said it isn’t on your device. Add photos below to have it re-checked.'
+    : review.response === 'unsure' ? 'Marked as not sure. Add photos below to have it re-checked.'
+    : review.response === 'agree' && review.userSeverity !== null ? `You changed the AI’s level to ${review.userSeverity} (${levelNames[review.userSeverity]}).`
+    : review.response === 'agree' ? 'You confirmed the AI’s level.'
+    : null
+
   async function addExtra(files: File[]) {
     const { photos: added, errors } = await preparePhotos(files, 'followup', MAX_EXTRA - review.extraPhotos.length)
     setError(errors.join(' '))
@@ -112,43 +133,53 @@ function ObservationCard({ observation }: { observation: Observation }) {
 
       {observation.kind !== 'unassessable' && (
         <div className="mt-5 space-y-4">
-          <ChoiceGroup
-            legend="Does this match your device?"
-            name={`review-${observation.id}`}
-            value={review.response}
-            options={responseOptions}
-            onChange={(r) => actions.respond(observation.id, r)}
-          />
-          {rated && scale && (
-            <section aria-label="Set your own level" className="space-y-3 rounded-lg border border-dashed border-line p-4">
+          {rated && scale ? (
+            // Damage and wear: one tap on the level guide is the review. The AI's level = agree, another level =
+            // agree with a different level, 0 = not on my device (disputed), "not sure" = unsure.
+            <section aria-label="Check the AI's level" className="space-y-3 rounded-lg border border-dashed border-line p-4">
               <div className="flex items-start gap-3">
                 <UserRoundPen aria-hidden className="mt-0.5 size-5 shrink-0 text-accent" />
                 <div>
-                  <p className="text-[15px] font-medium text-ink">Don’t agree with the AI’s level? Set your own</p>
+                  <p className="text-[15px] font-medium text-ink">How does this look on your device?</p>
                   <p className="text-[14px] text-muted">
                     {shown.severity !== null
                       ? `The AI rated this level ${shown.severity} (${levelNames[shown.severity]}). `
                       : 'The AI could not rate this from the photos. '}
-                    Look at your device and pick the row that fits. Your choice is used for the grade and price.
+                    Tap the row that matches what you see. Tap 0 if it isn’t on your device.
                   </p>
                 </div>
               </div>
               <LevelPicker
                 legend={`Level guide · ${scale.label}`}
                 anchors={scale.anchors}
-                value={review.userSeverity ?? shown.severity}
+                value={chosenLevel}
                 suggested={shown.severity}
-                onChange={(level) => actions.setUserSeverity(observation.id, level === shown.severity ? null : level)}
+                onChange={chooseLevel}
               />
-              {review.userSeverity !== null && (
-                <p className="flex flex-wrap items-center gap-2 text-[14px] text-ink">
-                  You changed it to level {review.userSeverity} ({levelNames[review.userSeverity]}).
-                  <Button variant="quiet" className="-ml-1" onClick={() => actions.setUserSeverity(observation.id, null)}>
-                    Use the AI’s level instead
-                  </Button>
-                </p>
-              )}
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">
+                {reviewSummary && <span className="text-ink">{reviewSummary}</span>}
+                <Button
+                  variant="quiet"
+                  className="-ml-3"
+                  aria-pressed={review.response === 'unsure'}
+                  onClick={() => {
+                    actions.setUserSeverity(observation.id, null)
+                    actions.respond(observation.id, 'unsure')
+                  }}
+                >
+                  I’m not sure
+                </Button>
+              </p>
             </section>
+          ) : (
+            // Safety risks have no level scale: keep an explicit answer, which the safety gate relies on.
+            <ChoiceGroup
+              legend="Does this match your device?"
+              name={`review-${observation.id}`}
+              value={review.response}
+              options={responseOptions}
+              onChange={(r) => actions.respond(observation.id, r)}
+            />
           )}
           <label className="block text-[14px] text-muted">
             Explain (optional)
