@@ -79,6 +79,7 @@ class PhotoQuality(BaseModel):
 
     verdict: Literal["pass", "warn", "retake"]
     reasons: list[str]
+    tips: list[str] = []  # gentle advice that does not affect the verdict (e.g. device not found by the detector)
     sharpness: float | None = None  # model probability that the photo is sharp enough to inspect
     blur_type: Literal["none", "defocus", "motion"] | None = None
     device_found: bool | None = None

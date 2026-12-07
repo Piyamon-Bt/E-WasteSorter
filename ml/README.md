@@ -5,7 +5,7 @@ Two local models check each photo as soon as it is added, so blurry or badly fra
 | Model | What it does | Training |
 |---|---|---|
 | `backend/models/blur.onnx` | MobileNetV3-Small, 3 classes: sharp / defocus blur / motion blur. Five crops per photo, averaged. | **Trained here** (`train_blur.py`) |
-| `backend/models/device_detector.onnx` | torchvision Mask R-CNN with COCO weights. Finds the phone or laptop. The app uses its box and mask to measure fill ratio, cut-off edges and covered area. | None: pretrained weights, used as is |
+| `backend/models/device_detector.onnx` | torchvision Mask R-CNN with COCO weights. Finds the phone or laptop. The app uses its box and mask to measure fill ratio, cut-off edges and covered area. Minimum score 0.5, or 0.3 on face views (phone front/back, laptop screen/keyboard/lid); edge views skip it. | None: pretrained weights, used as is |
 
 ## Setup (training only; the backend needs only `onnxruntime`)
 

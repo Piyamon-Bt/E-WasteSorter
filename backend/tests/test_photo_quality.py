@@ -98,10 +98,26 @@ def test_device_cut_off_at_the_edge_warns(sessions):
     assert q.cut_off and q.verdict == "warn"
 
 
-def test_device_not_found_only_warns(sessions):
+def test_device_not_found_is_only_a_tip(sessions):
     sessions(FakeBlur([0.9, 0.05, 0.05]), FakeDetector([(62, 0.9, (0.2, 0.2, 0.8, 0.8), 1.0)]))  # a chair
     q = pq.assess(IMAGE, "underside", "laptop")
-    assert q.verdict == "warn" and q.device_found is False
+    assert q.verdict == "pass" and q.device_found is False and q.reasons == [] and q.tips == [pq.NOT_FOUND_TIP]
+
+
+def test_cracked_front_with_a_low_score_is_still_found(sessions):
+    cracked = (77, 0.37, (0.2, 0.1, 0.8, 0.9), 0.95)  # a heavily cracked screen on a busy background
+    sessions(FakeBlur([0.9, 0.05, 0.05]), FakeDetector([cracked]))
+    assert pq.assess(IMAGE, "front", "mobile").device_found
+    # Other views keep the stricter score.
+    assert pq.assess(IMAGE, "underside", "laptop").device_found is False
+
+
+@pytest.mark.parametrize("device_type,view", [("mobile", "left"), ("mobile", "bottom"), ("laptop", "right")])
+def test_edge_photos_skip_framing(sessions, device_type, view):
+    knife = (49, 0.67, (0.0, 0.4, 1.0, 0.6), 1.0)  # how the detector sees a phone edge
+    sessions(FakeBlur([0.9, 0.05, 0.05]), FakeDetector([knife, (1, 0.95, (0.0, 0.3, 0.4, 0.7), 1.0)]))
+    q = pq.assess(IMAGE, view, device_type)
+    assert q.verdict == "pass" and q.tips == [] and q.checked_with == ["sharpness model"]
 
 
 def test_detail_photos_skip_framing(sessions):

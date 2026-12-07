@@ -34,6 +34,13 @@ DETECTOR_SIDE = 640
 DEVICE_LABELS = {"mobile": {77}, "laptop": {73, 72, 76}}  # cell phone; laptop, tv (screen), keyboard
 PERSON = 1
 MIN_SCORE = 0.5
+# Big, flat face views: a heavily cracked screen or back often scores 0.3–0.5, so these accept a lower score.
+FACE_VIEWS = {"mobile": {"front", "back"}, "laptop": {"screen", "keyboard", "lid"}}
+FACE_MIN_SCORE = 0.3
+# Edge views are skipped: COCO sees a phone edge as a knife, remote or scissors, and a thin edge fills little of
+# the frame and is held by hand, so the fill and cover rules would give false warnings. Sharpness still runs.
+EDGE_VIEWS = {"mobile": {"left", "right", "top", "bottom"}, "laptop": {"left", "right"}}
+NOT_FOUND_TIP = "For a clearer check, place the device on a plain, single-colour surface."
 FILL_RETAKE, FILL_WARN = 0.15, 0.4  # device share of the frame
 EDGE_MARGIN = 0.02  # a box this close to the frame edge counts as cut off
 # Share of the device that looks covered (outline dent or hand) that warns; a hand this large asks for a retake.
@@ -84,13 +91,13 @@ def sharpness(image: Image.Image, session) -> tuple[float, str]:
     return float(p[0]), BLUR_CLASSES[1 + int(p[1:].argmax())]
 
 
-def framing(image: Image.Image, device_type: str, session) -> dict:
+def framing(image: Image.Image, device_type: str, session, min_score: float = MIN_SCORE) -> dict:
     small = image.copy()
     small.thumbnail((DETECTOR_SIDE, DETECTOR_SIDE))
     w, h = small.size
     boxes, labels, scores, masks = session.run(None, {"image": np.asarray(small, dtype=np.float32).transpose(2, 0, 1) / 255.0})
     wanted = DEVICE_LABELS.get(device_type, DEVICE_LABELS["mobile"] | DEVICE_LABELS["laptop"])
-    devices = [i for i, (lbl, sc) in enumerate(zip(labels, scores)) if int(lbl) in wanted and sc >= MIN_SCORE]
+    devices = [i for i, (lbl, sc) in enumerate(zip(labels, scores)) if int(lbl) in wanted and sc >= min_score]
     if not devices:
         return {"device_found": False}
     best = max(devices, key=lambda i: (boxes[i][2] - boxes[i][0]) * (boxes[i][3] - boxes[i][1]) * scores[i])
@@ -141,7 +148,7 @@ def solidity(mask: np.ndarray) -> float:
 
 def assess(image: Image.Image, view: str, device_type: str | None, use_models: bool = True) -> PhotoQuality:
     """image: RGB, already rotated by EXIF."""
-    reasons_retake, reasons_warn, checked = [], [], []
+    reasons_retake, reasons_warn, checked, tips = [], [], [], []
     result: dict = {}
     blur_session = _session("blur.onnx") if use_models else None
     if blur_session is not None:
@@ -161,15 +168,17 @@ def assess(image: Image.Image, view: str, device_type: str | None, use_models: b
             reasons_warn.append("The photo may be blurry. If details are hard to see, retake it.")
         checked.append("edge heuristic")
 
-    detector = _session("device_detector.onnx") if use_models and view != DETAIL_VIEW and device_type else None
+    skip_framing = view == DETAIL_VIEW or view in EDGE_VIEWS.get(device_type or "", set())
+    detector = _session("device_detector.onnx") if use_models and not skip_framing and device_type else None
     if detector is not None:
-        f = framing(image, device_type, detector)
+        min_score = FACE_MIN_SCORE if view in FACE_VIEWS.get(device_type, set()) else MIN_SCORE
+        f = framing(image, device_type, detector, min_score)
         result.update(f)
         checked.append("device detector")
         if not f["device_found"]:
-            # Close-ups and unusual angles (e.g. a laptop underside) are often missed by the detector: warn only.
-            reasons_warn.append(f"The {'phone' if device_type == 'mobile' else 'laptop'} could not be found in the photo. "
-                                "Make sure the whole device is in the frame on a plain background.")
+            # Cracked devices, busy backgrounds and unusual angles are often missed. The detector only helps with
+            # framing, so this is a tip: it does not change the verdict and is not sent to the AI as a photo note.
+            tips.append(NOT_FOUND_TIP)
         else:
             if f["fill_ratio"] < FILL_RETAKE:
                 reasons_retake.append("The device is too small in the photo. Move closer so it fills most of the frame.")
@@ -185,5 +194,5 @@ def assess(image: Image.Image, view: str, device_type: str | None, use_models: b
 
     verdict = "retake" if reasons_retake else "warn" if reasons_warn else "pass"
     result.pop("hand_ratio", None)
-    return PhotoQuality(verdict=verdict, reasons=reasons_retake + reasons_warn, checked_with=checked,
+    return PhotoQuality(verdict=verdict, reasons=reasons_retake + reasons_warn, tips=tips, checked_with=checked,
                         **{k: (round(v, 3) if isinstance(v, float) else v) for k, v in result.items()})

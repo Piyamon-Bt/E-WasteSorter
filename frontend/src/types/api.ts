@@ -76,6 +76,7 @@ export interface PhysicalAssessment {
 export interface PhotoQuality {
   verdict: 'pass' | 'warn' | 'retake'
   reasons: string[]
+  tips?: string[]
   sharpness: number | null
   blur_type: 'none' | 'defocus' | 'motion' | null
   device_found: boolean | null

@@ -32,7 +32,7 @@ Project budget summary from the ledger (estimates).
 `multipart/form-data`: `file`, `view` (slot id) and optional `device_type`. Runs the same checks as the analysis on one photo, as soon as it is added: format, size, resolution, exposure, then the local **sharpness model** and **device detector** (ONNX, free, no provider call). Returns `{"quality": PhotoQuality | null, "issues": ImageQualityIssue[]}`:
 
 - `quality.verdict`: `pass`, `warn` (the user may keep the photo; the AI is told to rate that view cautiously) or `retake` (blocked; `quality` is then null and the reason is a blocking issue).
-- `quality.sharpness` (probability the photo is sharp enough), `blur_type` (`none`|`defocus`|`motion`), `device_found`, `fill_ratio`, `cut_off`, `covered_ratio`, `checked_with` (which checks ran; `edge heuristic` when model files are missing).
+- `quality.sharpness` (probability the photo is sharp enough), `blur_type` (`none`|`defocus`|`motion`), `device_found`, `fill_ratio`, `cut_off`, `covered_ratio`, `tips` (gentle advice that does not change the verdict, e.g. device not found), `checked_with` (which checks ran; no `device detector` on edge and detail views; `edge heuristic` when model files are missing).
 
 ## GET /api/standards
 
