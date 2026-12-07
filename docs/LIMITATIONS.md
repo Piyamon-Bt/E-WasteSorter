@@ -2,14 +2,19 @@
 
 ## Not verified
 
-- **Live providers were never called.** No OpenAI or Google credentials were available. The request shapes were checked offline against the installed OpenAI SDK (3.39.0) and the official docs (27 Oct 2026). Real responses, model availability for your project, citation density, web-search coverage for Thai or other markets, and Places result quality are unknown until the live smoke test in [SETUP.md](SETUP.md#live-smoke-test) is run.
-- **No accuracy measurement.** No claim is made about damage detection, false alarms, identity suggestions or price quality. The existing dataset has not been run through the live model.
+- **Live providers: partly exercised.** The user's live runs reached OpenAI (physical assessment, price search) and Google Places, and two live calls of the earlier one-shot check follow-up questions returned valid results (30 Nov 2026; since replaced by the local per-check chat, which needs no API). The new severity fields in the physical assessment, grade-based price search and deductions have **not** been run live yet. Citation density, web-search coverage for Thai or other markets, and Places result quality are still unmeasured.
+- **No accuracy measurement for the AI.** No claim is made about damage detection, severity levels, false alarms, identity suggestions or price quality. The existing dataset has not been run through the live model.
+- **Sharpness model: synthetic numbers only so far** (98.8% on the synthetic validation set; see `ml/README.md`). It was trained and validated on synthetically blurred photos. Real-photo accuracy is unknown until the real test set in [PHOTO_TEST_SET_TH.md](PHOTO_TEST_SET_TH.md) is collected and `ml/evaluate.py` is run. Its thresholds are starting values.
+- **Device detector is not trained for this task.** COCO Mask R-CNN often misses heavily cracked devices, busy backgrounds and unusual views (for example a laptop underside). Face views (phone front/back, laptop screen/keyboard/lid) accept a score of 0.3 instead of 0.5, and "device not found" is only a tip: it does not change the verdict and is not sent to the AI. Edge views (phone left/right/top/bottom, laptop left/right) skip framing, because COCO labels a phone edge as a knife, remote or scissors; only sharpness is checked there. The covered-area estimate is a rough heuristic (mask fill of the box plus any person mask).
 - **Cost estimates** use list prices checked on 27 Oct 2026 and an assumed exchange rate (`USD_TO_THB=35`). They ignore free tiers and may differ from billed amounts. Spend outside the app is unknown unless entered as `PRIOR_SPEND_THB`.
 
 ## Product limits (by design for this MVP)
 
 - One laptop or mobile phone per assessment. Photos are uploaded from a computer. English only.
-- **View checks are slot-assignment only.** The app does not verify that a photo shows the named view. Quality checks are heuristics: resolution, brightness, and a blur warning.
+- **View checks are slot-assignment only.** The app does not verify that a photo shows the named view. Photo quality is checked with resolution and brightness rules, the sharpness model and the device detector (see above).
+- **Severity levels (0–4) are judgements on a shared scale**, not measurements, except battery health, cycle count, dead pixels and dead keys entered by the user. The grade (A–D) is a plain rule (the most severe issue decides); shops grade differently, so a grade-based price is still an approximation.
+- **Prices by grade and deductions exist only where shops publish them.** Otherwise the as-is price falls back to condition channels or stays insufficient. Deductions are applied only when every level-2+ issue has one, and the result is conditional.
+- **The chat per check is local** (scripted questions + a small text model; no API cost). Typed answers are read by similarity to example sentences: on 60 developer-written Thai/English sentences it was right 44 times, unsure 14 times (the user is asked to pick) and wrong twice (`ml/out/eval_text_model.json`). That set is not real user data, so real accuracy is unknown; negations and unusual wording can be misread. Collect real answers to measure and fine-tune it.
 - No damage bounding boxes and no 3D damage display. The page keeps the original decorative 3D device models from the AIMS_Demo frontend; they show no assessment data.
 - Functional results are user-reported. Identity is user-confirmed. “Evidence-verified” only means the photos gave *strong* identity evidence and the user kept that candidate unchanged.
 - Re-checking a risk can clear it only when the AI's re-check of **new** photos says the issue is not present. That decision relies on model judgement, so the UI still advises caution.
@@ -24,6 +29,8 @@
 - Provider data handling (for example OpenAI's or Google's retention) depends on your provider account settings. Requests use `store=False` for OpenAI, but the app does not claim zero retention.
 
 ## Known technical gaps
+
+- HEIC photos: most browsers other than Safari cannot display them, so the frontend asks the backend (`POST /api/photos/preview`) for a small JPEG preview. The original file is still what gets analyzed. If the backend is unavailable, the upload shows the file name instead of a preview. Multi-image HEIC files use the primary image only.
 
 - The frontend mirrors the backend's risk-history rules (`frontend/src/lib/observations.ts`) only for highlighting. The backend remains the authority for blocking checks.
 - Re-checks run one at a time per observation. A response that arrives after a newer request was sent for the same observation is ignored.

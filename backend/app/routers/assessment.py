@@ -1,12 +1,26 @@
-from fastapi import APIRouter, File, Form, Header, HTTPException, UploadFile
-from pydantic import TypeAdapter, ValidationError
+from fastapi import APIRouter, File, Form, Header, HTTPException, Response, UploadFile
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from ..config import Settings, get_settings
 from ..providers.errors import ProviderError
 from ..schemas.common import DeviceType
-from ..schemas.functional import EvaluateRequest, FunctionalEvaluation, FunctionalPlan, PlanRequest
-from ..schemas.physical import FollowUpResult, Observation, PhysicalAssessment, UserResponse
-from ..services import functional_checks, image_assessment
+from ..schemas.functional import (
+    CheckChatRequest,
+    CheckChatResult,
+    EvaluateRequest,
+    FunctionalEvaluation,
+    FunctionalPlan,
+    PlanRequest,
+)
+from ..schemas.physical import (
+    FollowUpResult,
+    ImageQualityIssue,
+    Observation,
+    PhotoQuality,
+    PhysicalAssessment,
+    UserResponse,
+)
+from ..services import check_chat, functional_checks, image_assessment
 from ..services.image_assessment import UploadedImage
 
 router = APIRouter(prefix="/api", tags=["assessment"])
@@ -41,6 +55,37 @@ async def _read(files: list[UploadFile], views: list[str], settings: Settings) -
 def _provider_http_error(exc: ProviderError, step: str) -> HTTPException:
     status = {"not_configured": 503, "budget_limit": 429, "quota": 429, "timeout": 504}.get(exc.code, 502)
     return HTTPException(status, {"message": exc.message, "issue": exc.to_issue(step).model_dump()})
+
+
+@router.post("/photos/preview", response_class=Response)
+async def photo_preview(file: UploadFile = File(...)):
+    """Converts one photo (e.g. HEIC) into a small JPEG so any browser can show it.
+
+    Local processing only: no provider call, no budget use, nothing stored.
+    """
+    settings = get_settings()
+    images = await _read([file], ["preview"], settings)
+    preview = image_assessment.make_preview(images[0].data)
+    if preview is None:
+        raise HTTPException(422, {"message": "The file could not be read as an image."})
+    return Response(preview, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+class PhotoCheck(BaseModel):
+    quality: PhotoQuality | None
+    issues: list[ImageQualityIssue]
+
+
+@router.post("/photos/check", response_model=PhotoCheck)
+async def photo_check(
+    file: UploadFile = File(...), view: str = Form(...), device_type: DeviceType | None = Form(None)
+):
+    """Checks one photo as soon as it is added: format, size, exposure, sharpness and framing.
+    Runs local models only; no AI provider is called and nothing is stored."""
+    settings = get_settings()
+    images = await _read([file], [view], settings)
+    prepared, issues = image_assessment.check_image(images[0], settings, device_type)
+    return PhotoCheck(quality=prepared.quality if prepared else None, issues=issues)
 
 
 @router.post("/assessments/physical", response_model=PhysicalAssessment)
@@ -116,3 +161,13 @@ def check_plan(req: PlanRequest):
 @router.post("/checks/evaluate", response_model=FunctionalEvaluation)
 def check_evaluate(req: EvaluateRequest):
     return functional_checks.evaluate(req.device_type, req.observations, req.reviews, req.responses)
+
+
+@router.post("/checks/chat", response_model=CheckChatResult)
+def check_chat_reply(req: CheckChatRequest):
+    """Next step in the chat about a functional check: a scripted question, or the summary.
+    Runs locally (scripted questions + local text model): no AI provider, no cost."""
+    try:
+        return check_chat.chat(req)
+    except check_chat.UnknownCheck as exc:
+        raise HTTPException(422, {"message": str(exc)}) from exc

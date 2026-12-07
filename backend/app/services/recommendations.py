@@ -23,14 +23,20 @@ from dataclasses import dataclass, field
 
 from ..schemas.common import Money
 from ..schemas.market import PriceRecord, RepairScenario
+from ..schemas.market import PriceIssue
 from ..schemas.recommendation import (
     ActionOption,
     AssessmentSnapshot,
+    GradeRequest,
+    GradeResponse,
     Ranking,
     RecommendationResult,
+    RepairAdvice,
     SaleChannelEstimate,
 )
+from ..schemas.standards import GradeResult
 from .functional_checks import resolve_observations, safety_state
+from .standards import CHECK_SCALE, LEVEL_NAMES, anchor_text, grade, part_scale
 
 # ---- Repair scenarios ----
 
@@ -63,6 +69,7 @@ CHECK_NEEDS = {
     "sound": ("Sound fault", ["speaker", "board_level"]),
     "microphone_camera": ("Camera or microphone fault", ["camera_or_microphone"]),
     "ports": ("Port fault", ["port_repair"]),
+    "battery": ("Battery worn", ["battery"]),
 }
 
 
@@ -248,7 +255,10 @@ def channel_estimates(records: list[PriceRecord], state: str, currency: str) -> 
     """One range per channel for exactly this device condition. Channels are never merged."""
     out = []
     for t in CHANNEL_PRIORITY:
-        recs = [r for r in records if r.price_type == t and r.device_state == state and r.match_level in CALC_MATCH]
+        recs = [r for r in records if r.price_type == t and r.device_state == state and r.match_level in CALC_MATCH
+                # A page that grades the device A is not evidence for a faulty device, and D not for a working one.
+                and not (state == "damaged_or_faulty" and r.condition_grade == "A")
+                and not (state == "working" and r.condition_grade == "D")]
         if recs:
             out.append(SaleChannelEstimate(price_type=t, device_state=state, range=_span(recs, currency),
                                            records=len(recs), used_for_calculation=False))
@@ -271,20 +281,234 @@ def pick(channels: list[SaleChannelEstimate], basis: str | None) -> SaleChannelE
     return chosen
 
 
+def graded_channels(records: list[PriceRecord], device_grade: str, currency: str) -> list[SaleChannelEstimate]:
+    """Sale channels for devices the source pages themselves grade the same as this device."""
+    out = []
+    for t in CHANNEL_PRIORITY:
+        recs = [r for r in records if r.price_type == t and r.condition_grade == device_grade and r.match_level in CALC_MATCH]
+        if recs:
+            out.append(SaleChannelEstimate(price_type=t, device_state=f"grade {device_grade}", range=_span(recs, currency),
+                                           records=len(recs), used_for_calculation=False,
+                                           note=f"Prices the sources give for grade {device_grade} devices."))
+    return out
+
+
+def value_for_grade(records: list[PriceRecord], device_grade: str, currency: str) -> Money | None:
+    """Most reliable price for a grade; a top-condition 'working' price stands in for grade A."""
+    channels = graded_channels(records, device_grade, currency)
+    if not channels and device_grade == "A":
+        channels = [c for c in channel_estimates(records, "working", currency)]
+    return channels[0].range if channels else None
+
+
+# ---- Device grade and rated issues ----
+
+@dataclass
+class RatedIssue:
+    id: str
+    label: str
+    kind: str  # "physical" | "function" | "safety"
+    level: int | None
+    core: bool
+    detail: str
+    need: str | None  # the repair need it maps to (see derive_repair_scenarios)
+
+
+def rated_issues(snap: AssessmentSnapshot) -> tuple[list[RatedIssue], list[str], bool]:
+    """Every issue on the shared 0–4 scale, the reasons the grade is provisional, and whether power failed."""
+    reviews = {r.observation_id: r for r in snap.reviews}
+    issues: list[RatedIssue] = []
+    provisional: list[str] = []
+    safety = safety_state(snap.physical.observations, snap.reviews)
+    for r in safety.risks:
+        if r.status != "cleared_after_follow_up":
+            issues.append(RatedIssue(r.observation_id, r.part, "safety", None, True, r.explanation, None))
+            provisional.append(f"Suspected safety risk ({r.part}) is not inspected.")
+    for item in resolve_observations(snap.physical.observations, snap.reviews):
+        obs = item.observation
+        if item.state == "withdrawn" or obs.kind not in ("cosmetic_wear", "physical_damage"):
+            continue
+        review = reviews.get(obs.id)
+        level = review.user_severity if review and review.user_severity is not None else obs.severity
+        if level is None:
+            provisional.append(f"{obs.part} could not be rated from the photos.")
+        elif item.state == "disputed" and not (review and review.user_severity is not None):
+            provisional.append(f"{obs.part} is disputed.")
+        scale = part_scale(obs.part_category)
+        need = f"Visible damage: {obs.part}" if obs.kind == "physical_damage" else None
+        issues.append(RatedIssue(obs.id, obs.part, "physical", level, scale.core,
+                                 anchor_text(obs.part_category, level), need))
+    power_failed = False
+    for o in (snap.functional.outcomes if snap.functional else []):
+        if o.status == "fail" and o.check_id == "power_on":
+            power_failed = True
+        if o.status in ("unsure", "unable", "not_answered"):
+            provisional.append(f"{o.label} is unknown.")
+            continue
+        if o.status != "fail" and not (o.level or 0):
+            continue
+        scale = CHECK_SCALE.get(o.check_id)
+        level = o.level
+        if o.status == "fail" and level is None:
+            provisional.append(f"How badly {o.label.lower()} fails was not given.")
+        detail = scale.anchors[level] if scale and level is not None else "Failed; severity not given."
+        need = CHECK_NEEDS[o.check_id][0] if o.status == "fail" and o.check_id in CHECK_NEEDS else None
+        # Details from the chat with the AI make the issue specific (and the price search with it).
+        said = ("; you said: " + "; ".join(o.details[:3])) if o.details else ""
+        issues.append(RatedIssue(f"check:{o.check_id}", o.label, "function", level, bool(scale and scale.core),
+                                 (o.level_note or detail) + said, need))
+    if snap.functional is None:
+        provisional.append("Functional checks were not recorded.")
+    return issues, provisional, power_failed
+
+
+def device_grade(issues: list[RatedIssue], provisional: list[str], power_failed: bool) -> GradeResult:
+    # A failed check without a level counts as level 2 (moderate) until the user rates it; the grade is provisional.
+    items = [(i.label, i.level if i.level is not None else 2, i.core) for i in issues
+             if i.kind != "safety" and (i.level is not None or i.kind == "function")]
+    return grade(items, power_failed, provisional)
+
+
+def grade_without(issues: list[RatedIssue], provisional: list[str], power_failed: bool, issue_id: str) -> GradeResult:
+    rest = [i for i in issues if i.id != issue_id]
+    return device_grade(rest, provisional, power_failed and issue_id != "check:power_on")
+
+
+def grade_for(req: GradeRequest) -> GradeResponse:
+    """The device grade and its rated issues, sent with the price search so prices match the condition."""
+    snap = AssessmentSnapshot(device_type=req.device_type, physical=req.physical, reviews=req.reviews,
+                              functional=req.functional, identity={"status": "unknown"})
+    issues, provisional, power_failed = rated_issues(snap)
+    return GradeResponse(
+        grade=device_grade(issues, provisional, power_failed),
+        issues=[PriceIssue(id=i.id, label=i.label, level=i.level if i.level is not None else 2, detail=i.detail)
+                for i in issues if i.kind != "safety" and (i.level is None or i.level >= 1)],
+    )
+
+
+def deducted_channels(records: list[PriceRecord], issues: list[RatedIssue], currency: str) -> list[SaleChannelEstimate]:
+    """Top-condition price minus the shops' published deductions, only when every level-2+ issue has one."""
+    needed = [i for i in issues if i.kind != "safety" and (i.level or 0) >= 2]
+    if not needed:
+        return []
+    total: Money | None = None
+    for i in needed:
+        deds = [r for r in records if r.price_type == "deduction" and r.applies_to == i.id and r.match_level in CALC_MATCH]
+        if not deds:
+            return []
+        span = _span(deds, currency)
+        total = span if total is None else _add(total, span)
+    out = []
+    for base in channel_estimates(records, "working", currency):
+        value = _minus(base.range, total)
+        value = Money(min=max(value.min, 0), max=max(value.max, 0), currency=currency)
+        out.append(base.model_copy(update={
+            "device_state": "working minus deductions", "range": value,
+            "note": f"Working-device {CHANNEL_LABELS[base.price_type]} minus published deductions of {_money_text(total)} for: "
+                    + ", ".join(i.label for i in needed) + ".",
+        }))
+    return out
+
+
+ADVICE_PRIORITY = {"safety": 1, "function": 2, "physical": 3}
+
+
+def repair_advice(issues, provisional, power_failed, current: GradeResult, scenarios, records, currency) -> list[RepairAdvice]:
+    """Per issue: repair or not, in which order, the options and what the repair changes in grade and value."""
+    value_now = value_for_grade(records, current.grade, currency) if records else None
+    out = []
+    for i in issues:
+        failed_unrated = i.kind == "function" and i.level is None
+        if i.kind != "safety" and not failed_unrated and (i.level or 0) < 1:
+            continue
+        priority = 1 if i.kind == "safety" else 2 if i.kind == "function" or (i.core and (i.level or 0) >= 3) else 3
+        level_text = f"Level {i.level} ({LEVEL_NAMES[i.level]}): {i.detail}" if i.level is not None else i.detail
+        cost, options = None, []
+        if i.need and records:
+            subset = [sc.model_copy(update={"needs": [i.need]}) for sc in scenarios if i.need in sc.needs]
+            if subset:
+                est = repair_cost(subset, records, currency)
+                cost, options = est.cost, est.notes
+        after = grade_without(issues, provisional, power_failed, i.id)
+        value_after = value_for_grade(records, after.grade, currency) if records else None
+        gain = None
+        if value_now and value_after and after.grade != current.grade:
+            lo, hi = value_after.min - value_now.min, value_after.max - value_now.max
+            gain = Money(min=min(lo, hi), max=max(lo, hi), currency=currency)
+
+        same_grade = after.grade == current.grade
+        no_grade_change = (f"On its own it does not change the grade: it stays {current.grade} because "
+                           + after.reasons[0][:1].lower() + after.reasons[0][1:]) if same_grade else ""
+        if i.id == "check:account_lock":
+            advice = "unlock_first"
+            reason = ("Sign out of the account (and turn off Find My) before anything else: a locked device sells only for parts. "
+                      "If you cannot, contact Apple, Google or Samsung support with proof of purchase.")
+        elif i.kind == "safety":
+            advice, reason = "inspect_first", "A suspected safety risk must be inspected by a professional before anything else."
+        elif not failed_unrated and i.level <= 1:
+            advice, reason = "not_needed", "Minor (level 1): it does not change the grade, so repairing it rarely pays off."
+        elif cost is None and i.need is None:
+            advice, reason = "optional", "Appearance only. Repair is optional; get a quote if you want it fixed before selling."
+        elif cost is None:
+            advice, reason = "get_quote", "No local repair price was found. Get a quote for this specific issue before deciding."
+        elif gain is not None and cost.max <= gain.min:
+            advice = "worth_for_resale"
+            reason = (f"Repair costs about {_money_text(cost)} and could raise the grade from {current.grade} to {after.grade}, "
+                      f"adding about {_money_text(gain)} to the sale value.")
+        elif gain is not None and cost.min < gain.max:
+            advice = "depends_on_option"
+            reason = (f"Repair costs {_money_text(cost)} depending on the part and shop; it could raise the grade from "
+                      f"{current.grade} to {after.grade} and add about {_money_text(gain)}. The cheaper options pay off, "
+                      "the expensive ones may not.")
+        elif i.kind == "function":
+            advice = "repair"
+            reason = f"Repair (about {_money_text(cost)}) restores a function you need if you keep using the device."
+            if same_grade:
+                reason += " For resale: o" + no_grade_change[1:]
+            elif gain:
+                reason += f" For resale it adds only about {_money_text(gain)}."
+        else:
+            advice = "not_worth_for_resale"
+            if same_grade:
+                reason = f"Repair costs about {_money_text(cost)}. " + no_grade_change
+            elif gain:
+                reason = f"Repair costs about {_money_text(cost)} but adds only about {_money_text(gain)} to the sale value."
+            else:
+                reason = f"Repair costs about {_money_text(cost)}; the gain in sale value is unknown."
+        out.append(RepairAdvice(
+            issue_id=i.id, target=i.label, kind=i.kind, level=i.level, level_text=level_text, priority=priority,
+            advice=advice, reason=reason, repair_cost=cost, repair_options=options,
+            grade_now=current.grade, grade_after=after.grade, value_now=value_now, value_after=value_after, value_gain=gain,
+        ))
+    out.sort(key=lambda a: (a.priority, -(a.level if a.level is not None else 5)))
+    return out
+
+
 # ---- Recommendation ----
 
 TITLES = {
-    "reuse": "Keep using it (reuse)",
-    "resell_as_is": "Resell as-is",
-    "repair_then_reuse": "Repair, then keep using",
-    "repair_then_resell": "Repair, then resell",
+    "reuse": "Keep using it",
+    "resell_as_is": "Sell it as it is",
+    "repair_then_reuse": "Fix it and keep it",
+    "repair_then_resell": "Fix it, then sell",
     "recycle": "Recycle",
 }
+SELL_PREP = ("Back up, sign out of iCloud / Google / Samsung (turn off Find My), then factory reset and remove SIM and "
+             "memory cards. A device still locked to an account sells only for parts.")
 RESOURCE_ORDER = ["reuse", "repair_then_reuse", "repair_then_resell", "resell_as_is", "recycle"]
 DISPOSAL_GUIDANCE = [
     "If you later decide the device has reached end of life, use a certified e-waste collection point or a "
     "manufacturer or retailer take-back programme. Do not put it in household waste.",
     "Back up and erase your data, sign out of accounts and remove SIM or memory cards first where possible.",
+]
+# From buyback practice: broken devices are bought per device for parts (popular models) or by weight as scrap
+# (the value of the board's metals). The battery is hazardous and is never to be removed by the user here.
+PARTS_GUIDANCE = [
+    "A device that does not work can still be sold: per device for parts (popular models such as recent iPhone or "
+    "Samsung phones), or by weight as e-waste scrap. Mobile repair shops and e-waste buyers usually pay more than "
+    "general scrap dealers, so compare offers.",
+    "Do not remove, puncture or bend the battery yourself. Tell the buyer the battery is inside; scrap buyers often "
+    "deduct its weight or remove it themselves because it needs special handling.",
 ]
 BATTERY_GUIDANCE = (
     "With a suspected battery issue: do not charge it, keep it away from heat, and tell the collection point or "
@@ -325,6 +549,8 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
     records = [r for r in records if r.currency == currency]
     if any(r.match_level == "indicative" for r in records):
         findings.append("Indicative prices for nearby models are listed as evidence but not used in calculations.")
+    issues, provisional, power_failed_any = rated_issues(snap)
+    current_grade = device_grade(issues, provisional, power_failed_any)
     charging = next((o for o in func.outcomes if o.check_id == "charging"), None) if func else None
     accessory_ruled_out = bool(charging and charging.accessory_check == "known_working")
     scenarios = derive_repair_scenarios(snap.device_type, [o.part for o in accepted_damage], failed, accessory_ruled_out)
@@ -348,6 +574,16 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
     as_is_state = "damaged_or_faulty" if faulty else ("working" if works else None)
     working_channels = channel_estimates(records, "working", currency)
     as_is_channels = channel_estimates(records, as_is_state, currency) if as_is_state else []
+    if as_is_state:
+        # Prefer prices for this exact grade; else a top-condition price minus published deductions.
+        graded = graded_channels(records, current_grade.grade, currency)
+        if graded:
+            as_is_channels = graded
+        elif not as_is_channels and (deducted := deducted_channels(records, issues, currency)):
+            as_is_channels = deducted
+            condition_gaps.append("the as-is price is a working-device price minus published deductions")
+        if (graded or as_is_channels and as_is_channels[0].device_state.endswith("deductions")) and current_grade.provisional:
+            condition_gaps.append("the device grade is provisional (" + "; ".join(current_grade.provisional_reasons[:3]) + ")")
     replacement_recs = [r for r in records if r.price_type == "asking_price" and r.device_state == "working" and r.match_level in CALC_MATCH]
     replacement = _span(replacement_recs, currency)
 
@@ -402,7 +638,7 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
             # Unknown function: show both condition scenarios instead of one merged value.
             scenarios_by_state = channel_estimates(records, "working", currency) + channel_estimates(records, "damaged_or_faulty", currency)
             option("resell_as_is", "Sell the device in its current condition with an honest description.",
-                   prereq=["Back up and erase your data; remove accounts and SIM/memory cards.", "Check how it works so it can be described honestly."],
+                   prereq=[SELL_PREP, "Check how it works so it can be described honestly."],
                    tradeoffs=["Buyer takes on any repair."],
                    uncertainty=unknown_func + ["The sale value depends on whether it works; both condition scenarios are shown."],
                    sale_channels=scenarios_by_state, gross_sale=None, repair_cost=None, net_proceeds=None, avoided_cost=None,
@@ -413,7 +649,7 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
             summary = ("Sell as not working / for parts, stating that it does not power on." if power_failed
                        else "Sell the device in its current condition with an honest description.")
             option("resell_as_is", summary,
-                   prereq=["Back up and erase your data; remove accounts and SIM/memory cards."] if not power_failed else ["Describe the fault honestly."],
+                   prereq=[SELL_PREP] if not power_failed else ["Describe the fault honestly."],
                    tradeoffs=["Buyer takes on any repair."] if not power_failed else ["Lower price than a working device."],
                    uncertainty=unknown_func + (["Cause of the power failure is unknown."] if power_failed else []),
                    sale_channels=as_is_channels, sale_basis=chosen.price_type if chosen else None,
@@ -464,6 +700,9 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
             "the device on may still make sense; this alone does not mean the device has reached end of life."
         )
 
+    lock = next((i for i in issues if i.id == "check:account_lock" and (i.level or 0) >= 4), None)
+    if lock:
+        findings.append("Locked to an account: shops cannot resell it, so they pay only parts or scrap value until it is unlocked.")
     if safety.blocked:
         findings.append("A suspected safety risk limits the options: no reuse or as-is resale before inspection.")
 
@@ -530,5 +769,8 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
         options=options, financial_ranking=financial, resource_ranking=resource,
         safety_constrained=safety.blocked, conditional_findings=findings,
         rankings_differ=differ, disclaimers=disclaimers,
-        disposal_guidance=DISPOSAL_GUIDANCE + ([BATTERY_GUIDANCE] if safety.blocked else []),
+        disposal_guidance=(PARTS_GUIDANCE if current_grade.grade == "D" else []) + DISPOSAL_GUIDANCE
+        + ([BATTERY_GUIDANCE] if safety.blocked else []),
+        grade=current_grade,
+        repair_advice=repair_advice(issues, provisional, power_failed_any, current_grade, scenarios, records, currency),
     )

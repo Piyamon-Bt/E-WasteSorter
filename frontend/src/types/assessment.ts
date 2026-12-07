@@ -2,6 +2,8 @@
 
 export type SectionId = 'device' | 'analyze' | 'review' | 'functionality' | 'identity' | 'location' | 'results'
 
+import type { ImageQualityIssue, PhotoQuality } from './api'
+
 export type { DeviceType } from './api'
 
 export type AsyncStatus = 'idle' | 'processing' | 'complete' | 'failed'
@@ -16,6 +18,10 @@ export interface SlotPhoto {
   slot: string
   width: number
   height: number
+  /** False when this browser cannot display the file (e.g. HEIC outside Safari). The backend still checks it. */
+  preview: boolean
+  /** Result of the local sharpness/framing check, filled in shortly after the photo is added. */
+  check?: { status: 'checking' | 'done' | 'unavailable'; quality: PhotoQuality | null; issues: ImageQualityIssue[] }
 }
 
 export interface ReviewDraft {
@@ -26,4 +32,6 @@ export interface ReviewDraft {
   followUpError: string | null
   /** Increases with every re-check request; only the latest request's response is applied. */
   followUpSeq: number
+  /** The user's own level (0–4) when they disagree with the AI's level. */
+  userSeverity: number | null
 }

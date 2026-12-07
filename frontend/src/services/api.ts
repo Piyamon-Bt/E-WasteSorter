@@ -2,20 +2,27 @@
 
 import type {
   AssessmentSnapshot,
+  ChatMessage,
+  CheckChatResult,
   CheckResponse,
   ConfirmedIdentity,
   DeviceType,
   FollowUpResult,
   FunctionalEvaluation,
   FunctionalPlan,
+  Grade,
+  GradeResponse,
   Health,
   ImageQualityIssue,
   Observation,
   ObservationReview,
+  PhotoCheck,
   PhysicalAssessment,
+  PriceIssue,
   PriceResearch,
   RecommendationResult,
   ServicesResult,
+  Standards,
   UserResponse,
 } from '../types/api'
 import type { SlotPhoto } from '../types/assessment'
@@ -53,7 +60,11 @@ async function request<T>(path: string, init: RequestInit, ctx?: RequestContext)
     res = await fetch(`${API_BASE}${path}`, { ...init, headers, signal: ctx?.signal })
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err
-    throw new ApiError(0, 'The backend is not reachable. Check that it is running on ' + API_BASE + '.')
+    throw new ApiError(
+      0,
+      `The backend is not reachable at ${API_BASE}, or it blocked this page. Check that it is running, and that ` +
+        `FRONTEND_ORIGIN in backend/.env includes ${window.location.origin}.`,
+    )
   }
   if (!res.ok) {
     let detail: { message?: string; slot_problems?: string[]; image_issues?: ImageQualityIssue[] } = {}
@@ -81,6 +92,26 @@ const json = (body: unknown): RequestInit => ({
 
 export const api = {
   health: () => request<Health>('/api/health', { method: 'GET' }),
+
+  /** JPEG preview for formats this browser cannot display (HEIC). Converted locally by the backend. */
+  async preview(file: File): Promise<Blob> {
+    const form = new FormData()
+    form.append('file', file, file.name)
+    const res = await fetch(`${API_BASE}/api/photos/preview`, { method: 'POST', body: form })
+    if (!res.ok) throw new ApiError(res.status, 'Preview unavailable.')
+    return res.blob()
+  },
+
+  standards: () => request<Standards>('/api/standards', { method: 'GET' }),
+
+  /** Checks one photo as soon as it is added (sharpness, framing). Local models only; free. */
+  async checkPhoto(file: File, view: string, deviceType: DeviceType | null): Promise<PhotoCheck> {
+    const form = new FormData()
+    form.append('file', file, file.name)
+    form.append('view', view)
+    if (deviceType) form.append('device_type', deviceType)
+    return request<PhotoCheck>('/api/photos/check', { method: 'POST', body: form })
+  },
 
   assessPhysical(deviceType: DeviceType, photos: SlotPhoto[], ctx: RequestContext) {
     const form = new FormData()
@@ -133,6 +164,23 @@ export const api = {
       json({ device_type: deviceType, observations, reviews, responses }),
     ),
 
+  checkChat: (
+    body: {
+      device_type: DeviceType
+      check_id: string
+      answer: CheckResponse['answer']
+      measurements: Record<string, number>
+      messages: ChatMessage[]
+      finish: boolean
+      observations: Observation[]
+      reviews: ObservationReview[]
+    },
+    ctx: RequestContext,
+  ) => request<CheckChatResult>('/api/checks/chat', json(body), ctx),
+
+  grade: (body: Pick<AssessmentSnapshot, 'device_type' | 'physical' | 'reviews' | 'functional'>) =>
+    request<GradeResponse>('/api/grade', json(body)),
+
   prices: (
     body: {
       device_type: DeviceType
@@ -143,6 +191,9 @@ export const api = {
       damaged_parts: string[]
       failed_checks: string[]
       accessory_ruled_out: boolean
+      grade: Grade | null
+      issues: PriceIssue[]
+      measurements: Record<string, number>
     },
     ctx: RequestContext,
   ) => request<PriceResearch>('/api/market/prices', json(body), ctx),

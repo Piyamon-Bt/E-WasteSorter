@@ -3,6 +3,7 @@
 Everything here is plain rules. Function results are user-reported.
 """
 
+import math
 from dataclasses import dataclass
 
 from ..schemas.functional import (
@@ -15,6 +16,7 @@ from ..schemas.functional import (
     SafetyState,
 )
 from ..schemas.physical import Observation, ObservationReview
+from .standards import CHECK_SCALE, MEASURES, level_from_measure
 
 POWER_CHECK = "power_on"
 
@@ -22,8 +24,13 @@ CHECKS: dict[str, list[CheckDefinition]] = {
     "mobile": [
         CheckDefinition(id="power_on", label="Power on", depends_on_power=False,
                         instructions="Press and hold the power button for up to 10 seconds. Does the phone start (logo or screen lights up)?"),
+        CheckDefinition(id="account_lock", label="Account sign-out", depends_on_power=True,
+                        instructions="Can you sign out of the iCloud, Google or Samsung account on it? (iPhone: Settings → your name → Sign Out. "
+                                     "Android: Settings → Accounts → Remove.) Shops cannot resell a phone still locked to an account."),
         CheckDefinition(id="charging", label="Charging", depends_on_power=False,
                         instructions="Connect a charger and cable you know work for 10 minutes. Does a charging indicator appear? Choose Unable to test if you have no charger."),
+        CheckDefinition(id="battery", label="Battery", depends_on_power=True,
+                        instructions="How long does the battery last in normal use? If your phone shows battery health, enter it below."),
         CheckDefinition(id="display", label="Display", depends_on_power=True,
                         instructions="Is the whole screen visible, without dead areas, lines or flicker?"),
         CheckDefinition(id="touch", label="Touch", depends_on_power=True,
@@ -38,8 +45,13 @@ CHECKS: dict[str, list[CheckDefinition]] = {
     "laptop": [
         CheckDefinition(id="power_on", label="Power on", depends_on_power=False,
                         instructions="Press the power button. Does the laptop start (lights, fan, logo)? Try with the charger connected if the battery may be empty."),
+        CheckDefinition(id="account_lock", label="Account sign-out", depends_on_power=True,
+                        instructions="Can you sign out of the Apple ID (and turn off Find My Mac) or Microsoft account on it, and do you know "
+                                     "the login password? Shops cannot resell a laptop still locked to an account."),
         CheckDefinition(id="charging", label="Charging", depends_on_power=False,
                         instructions="Connect a charger you know works. Does a charging light or battery indicator show charging? Choose Unable to test if you have no charger."),
+        CheckDefinition(id="battery", label="Battery", depends_on_power=True,
+                        instructions="How long does the battery last unplugged? If you can read battery health or cycle count, enter them below."),
         CheckDefinition(id="display", label="Display", depends_on_power=True,
                         instructions="Is the whole screen visible, without dead areas, lines or flicker?"),
         CheckDefinition(id="keyboard", label="Keyboard", depends_on_power=True,
@@ -54,6 +66,16 @@ CHECKS: dict[str, list[CheckDefinition]] = {
                         instructions="Plug a USB device or cable into the ports you can reach. Is it detected?"),
     ],
 }
+
+# Attach the shared 0–4 anchors and the standard measurements to every check.
+for _checks in CHECKS.values():
+    for _c in _checks:
+        _scale = CHECK_SCALE[_c.id]
+        _c.anchors = _scale.anchors
+        _c.measures = [MEASURES[m] for m in _scale.measures]
+# Cycle count is a laptop measurement; phones rarely show it.
+for _c in CHECKS["mobile"]:
+    _c.measures = [m for m in _c.measures if m.id != "cycle_count"]
 
 RISK_GUIDANCE = [
     "Do not power on or charge the device until a professional has inspected it.",
@@ -165,6 +187,51 @@ def build_plan(device_type: str, observations: list[Observation], reviews: list[
     return FunctionalPlan(device_type=device_type, safety=safety, checks=checks, guidance=[] if safety.blocked else CHECK_GUIDANCE)
 
 
+def measurement_problems(c: CheckDefinition, r: CheckResponse | None) -> list[str]:
+    """Out-of-range or non-numeric measurements; they are ignored and the user is asked to fix them."""
+    allowed = {m.id: m for m in c.measures}
+    out = []
+    for k, v in (r.measurements if r else {}).items():
+        if k in allowed:
+            problem = allowed[k].problem(v) if math.isfinite(v) else f"{allowed[k].label}: not a number."
+            if problem:
+                out.append(problem)
+    return out
+
+
+def _level(c: CheckDefinition, r: CheckResponse | None, status: str):
+    """Level 0–4 for one check: (status, level, source, note, measurements used).
+
+    A standard measurement (battery health, dead pixels…) is real evidence, so it sets the level
+    when given. At level 2 or more it counts as a fault even if the device otherwise works.
+    """
+    allowed = {m.id: m for m in c.measures}
+    measured = {k: v for k, v in (r.measurements if r else {}).items()
+                if k in allowed and math.isfinite(v) and allowed[k].problem(v) is None}
+    m_levels = [(level_from_measure(k, v), allowed[k], v) for k, v in measured.items()]
+    m_levels = [(lvl, m, v) for lvl, m, v in m_levels if lvl is not None]
+    m_level = max((lvl for lvl, _, _ in m_levels), default=None)
+    m_note = "; ".join(f"{m.label} {v:g}{'' if m.unit in ('%',) else ' '}{m.unit} → level {lvl}" for lvl, m, v in m_levels)
+
+    user_level = r.level if r else None
+    source = r.level_source if r and r.level_source else "user"
+    if m_level is not None and (status != "fail" or user_level is None or m_level >= user_level):
+        level, source = (max(m_level, user_level or 0) if status == "fail" else m_level), "measurement"
+        if status in ("unsure", "unable", "not_answered", "pass"):
+            status = "fail" if m_level >= 2 else "pass"
+        if status == "fail" and m_level >= 2 and (r is None or r.answer != "fail"):
+            m_note += ". At level 2 or more this counts as a fault, even though the device still works."
+        return status, max(level, 1) if status == "fail" else level, source, m_note, measured
+    if status == "pass":
+        # A pass may carry a minor issue (level 1), e.g. a level accepted from the follow-up questions.
+        level = user_level if user_level is not None and user_level <= 1 else 0
+        return status, level, source, "", measured
+    if status == "fail":
+        level = max(user_level, 1) if user_level is not None else None
+        return status, level, source if level is not None else None, "", measured
+    return status, None, None, "", measured
+
+
 def evaluate(
     device_type: str,
     observations: list[Observation],
@@ -206,7 +273,15 @@ def evaluate(
                     f"{c.label} was reported as Pass, which needs the device to be on. Please update the Power on answer."
                 )
         accessory = r.accessory_check if r and c.id == "charging" else None
-        outcomes.append(CheckOutcome(check_id=c.id, label=c.label, status=status, note=note, accessory_check=accessory))
+        clarifications.extend(measurement_problems(c, r))
+        level, source, level_note, measured = None, None, "", {}
+        if status in ("pass", "fail", "unsure", "unable", "not_answered"):
+            status, level, source, level_note, measured = _level(c, r, status)
+            if status == "fail" and level is None:
+                findings.append(f"{c.label} failed, but how badly was not given, so the device grade is provisional.")
+        outcomes.append(CheckOutcome(check_id=c.id, label=c.label, status=status, note=note, accessory_check=accessory,
+                                     level=level, level_source=source, level_note=level_note, measurements=measured,
+                                     details=[d.strip() for d in (r.details if r else []) if d.strip()]))
 
     status_of = {o.check_id: o.status for o in outcomes}
     if status_of.get("display") == "fail" and status_of.get("touch") == "pass":

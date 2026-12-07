@@ -9,10 +9,10 @@ export function Wordmark() {
         e.preventDefault()
         goToSection('device')
       }}
-      className="inline-flex min-h-11 items-center text-[19px] font-semibold tracking-[-0.02em] text-ink"
-      aria-label="E-waste Sorter — go to the start"
+      className="inline-flex min-h-11 items-center"
+      aria-label="ReSpark — go to the start"
     >
-      E-waste Sorter
+      <img src="/assets/images/respark-wordmark.svg" alt="" className="h-[22px] w-auto" />
     </a>
   )
 }

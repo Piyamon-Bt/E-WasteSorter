@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from .common import DeviceType, ResultSource
+from .standards import level_field
 
 ObservationKind = Literal["cosmetic_wear", "physical_damage", "suspected_safety_risk", "unassessable"]
 RiskType = Literal["swelling", "separation", "burning", "liquid_damage", "other"]
@@ -43,6 +44,10 @@ class Observation(BaseModel):
     uncertainty: Uncertainty
     uncertainty_reason: str
     risk_type: RiskType | None = None
+    # Shared 0–4 scale (services/standards.py). None when the photos do not allow a rating.
+    part_category: str = "other"
+    severity: int | None = level_field()
+    severity_reason: str = ""
 
 
 class IdentityCandidate(BaseModel):
@@ -69,6 +74,21 @@ class PhysicalAssessment(BaseModel):
     view_check: Literal["slot_assignment_only"] = "slot_assignment_only"
 
 
+class PhotoQuality(BaseModel):
+    """Result of the local photo checks (sharpness model + device detector). No AI provider is called."""
+
+    verdict: Literal["pass", "warn", "retake"]
+    reasons: list[str]
+    tips: list[str] = []  # gentle advice that does not affect the verdict (e.g. device not found by the detector)
+    sharpness: float | None = None  # model probability that the photo is sharp enough to inspect
+    blur_type: Literal["none", "defocus", "motion"] | None = None
+    device_found: bool | None = None
+    fill_ratio: float | None = None  # share of the frame the device takes up
+    cut_off: bool | None = None
+    covered_ratio: float | None = None  # share of the device that seems covered (hand, object)
+    checked_with: list[str] = []
+
+
 class ImageQualityIssue(BaseModel):
     view: str
     filename: str
@@ -90,6 +110,8 @@ class ObservationReview(BaseModel):
     observation_id: str
     response: UserResponse | None = None
     note: str = ""
+    # The level the user chose on the same 0–4 scale, when they disagree with the AI's level.
+    user_severity: int | None = level_field("User-chosen severity 0–4")
     # Every follow-up result for this observation, oldest first. Kept so a risk found by an
     # earlier re-check can never be lost when a later re-check returns a different result.
     follow_ups: list[FollowUpResult] = []

@@ -1,18 +1,15 @@
-import { AlertTriangle, Loader2 } from 'lucide-react'
-import { answerLabels, checkStatusLabels } from '../../content/labels'
+import { AlertTriangle, Loader2, ShieldCheck } from 'lucide-react'
+import { checkStatusLabels, levelNames, levelTone } from '../../content/labels'
 import { useAssessment } from '../../state/AssessmentContext'
 import { useNavigation } from '../../state/Navigation'
-import type { AccessoryCheck, CheckAnswer } from '../../types/api'
+import type { Tone } from '../../lib/tones'
+import type { CheckStatus } from '../../types/api'
 import { Button } from '../ui/Button'
-import { ChoiceGroup } from '../ui/ChoiceGroup'
 import { Notice } from '../ui/Notice'
+import { StatusPill } from '../ui/StatusPill'
+import { CheckCard } from './CheckCard'
 
-const accessoryOptions: { value: AccessoryCheck; label: string }[] = [
-  { value: 'known_working', label: 'One I know works' },
-  { value: 'unverified', label: 'Only the original / not sure' },
-]
-
-const answerOptions = (Object.keys(answerLabels) as CheckAnswer[]).map((value) => ({ value, label: answerLabels[value] }))
+const statusTone: Partial<Record<CheckStatus, Tone>> = { pass: 'good', fail: 'bad', unsure: 'warn', unable: 'neutral' }
 
 export function FunctionalityForm() {
   const { state, actions } = useAssessment()
@@ -76,65 +73,21 @@ export function FunctionalityForm() {
 
   return (
     <div className="space-y-10">
-      <ul className="space-y-1 text-[15px] text-muted">
+      <ul className="grid gap-2 rounded-lg bg-faint p-4 text-[14px] text-ink sm:grid-cols-3">
         {guidance.map((g) => (
           <li key={g} className="flex gap-2">
-            <span aria-hidden>–</span>
+            <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-accent" />
             {g}
           </li>
         ))}
       </ul>
 
-      <div className="space-y-8">
-        {checks.map((c) => {
-          const unavailable = c.depends_on_power && powerFailed
-          const answer = state.checkAnswers[c.id]
-          return (
-            <div key={c.id} className={unavailable ? 'opacity-50' : ''}>
-              {unavailable ? (
-                <>
-                  <p className="text-[16px] font-medium text-ink">{c.label}</p>
-                  <p className="text-[15px] text-muted">Unavailable: the device did not power on.</p>
-                </>
-              ) : (
-                <>
-                  <ChoiceGroup
-                    legend={c.label}
-                    hint={c.instructions}
-                    name={`check-${c.id}`}
-                    value={answer?.answer ?? null}
-                    options={answerOptions}
-                    onChange={(a) => actions.answerCheck(c.id, a)}
-                  />
-                  {(answer?.answer === 'fail' || answer?.answer === 'unsure') && (
-                    <label className="mt-3 block text-[14px] text-muted">
-                      Describe what happened (optional)
-                      <input
-                        value={answer.note}
-                        maxLength={500}
-                        onChange={(e) => actions.setCheckNote(c.id, e.target.value)}
-                        className="mt-1 min-h-11 w-full rounded-md border border-line px-3 text-[15px] text-ink"
-                      />
-                    </label>
-                  )}
-                  {c.id === 'charging' && answer?.answer === 'fail' && (
-                    <div className="mt-4">
-                      <ChoiceGroup
-                        legend="Which charger and cable did you test with?"
-                        hint="If you used one you know works, a replacement charger is ruled out. Otherwise, try a known-working one before buying anything."
-                        name="charging-accessory"
-                        value={answer.accessory_check ?? null}
-                        options={accessoryOptions}
-                        onChange={(v) => actions.setAccessoryCheck(c.id, v)}
-                      />
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          )
-        })}
-      </div>
+      <ul className="grid gap-3 xl:grid-cols-2 xl:items-start" aria-label="Checks">
+        {checks.map((c) => (
+          <CheckCard key={c.id} check={c} unavailable={c.depends_on_power && powerFailed} />
+        ))}
+      </ul>
+
 
       <div className="space-y-3">
         <Button onClick={actions.submitChecks} disabled={functional.status === 'processing'}>
@@ -151,11 +104,19 @@ export function FunctionalityForm() {
       {functional.status === 'complete' && functional.data && (
         <div className="space-y-4">
           <h3 className="text-[17px] font-medium text-ink">Recorded results (user-reported)</h3>
-          <ul className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-[15px]">
+          <ul className="grid gap-2 sm:grid-cols-2">
             {functional.data.outcomes.map((o) => (
-              <li key={o.check_id} className="contents">
-                <span className="text-muted">{o.label}</span>
-                <span className="text-ink">{checkStatusLabels[o.status]}</span>
+              <li key={o.check_id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-faint px-3 py-2 text-[14px]">
+                <span className="text-ink">{o.label}</span>
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <StatusPill tone={statusTone[o.status] ?? 'neutral'}>{checkStatusLabels[o.status]}</StatusPill>
+                  {o.level !== null && o.level > 0 && (
+                    <StatusPill tone={levelTone(o.level)}>
+                      Level {o.level} · {levelNames[o.level]}
+                    </StatusPill>
+                  )}
+                </span>
+                {o.level_note && <span className="w-full text-[13px] text-muted">{o.level_note}</span>}
               </li>
             ))}
           </ul>

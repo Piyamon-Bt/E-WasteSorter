@@ -12,6 +12,10 @@ cd backend
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 cp .env.example .env
+# Optional local models (not in git): the text model for typed chat answers (~135 MB)
+# ../ml/get_text_model.sh
+# and the photo device detector (178 MB): see ml/README.md
+# ml/.venv/bin/python ml/export_onnx.py detector
 .venv/bin/uvicorn app.main:app --reload --port 8000
 ```
 
@@ -31,7 +35,7 @@ Optional: copy `frontend/.env.example` to `frontend/.env` to point the browser a
 | `OPENAI_API_KEY` | empty | OpenAI key (live mode) |
 | `OPENAI_MODEL` | `gpt-6.1-terra` | Model for images and price research |
 | `GOOGLE_MAPS_API_KEY` | empty | Google key with Places API (New) |
-| `FRONTEND_ORIGIN` | `http://localhost:5288` | The only origin allowed by CORS |
+| `FRONTEND_ORIGIN` | `http://localhost:5288` | Origins allowed by CORS (comma-separated). Must include the frontend's address, e.g. add `http://localhost:5173` if you run plain `npm run dev` |
 | `REQUEST_TIMEOUT_SECONDS` | `90` | Per provider request |
 | `MAX_RETRIES` | `1` | Extra attempts after the first. Each attempt is budgeted |
 | `MAX_UPLOAD_MB` | `10` | Per photo |
@@ -54,6 +58,10 @@ Optional: copy `frontend/.env.example` to `frontend/.env` to point the browser a
 | `USAGE_LEDGER_PATH` | `data/usage_ledger.jsonl` | Relative to `backend/` |
 
 Re-check prices on https://developers.openai.com/api/docs/pricing and https://developers.google.com/maps/billing-and-pricing/pricing before live use. The ledger is conservative: it ignores free usage tiers.
+
+## Troubleshooting
+
+**“The backend is not reachable … or it blocked this page.”** Check `curl http://localhost:8000/api/health`. If that works, the browser is blocked by CORS: the frontend's address (shown in the error) is not listed in `FRONTEND_ORIGIN`. Either start the frontend with `npm run dev -- --port 5288 --strictPort`, or add its origin to `FRONTEND_ORIGIN` in `backend/.env` and restart the backend.
 
 ## Getting keys and billing
 

@@ -119,7 +119,7 @@ def test_partial_functional_results_keep_financials_conditional():
 
 def test_contradictory_functional_results_keep_financials_conditional():
     answers = [CheckResponse(check_id=c.id, answer="pass") for c in fc.CHECKS["mobile"]]
-    answers[2] = CheckResponse(check_id="display", answer="fail")  # display fail + touch pass
+    answers = [CheckResponse(check_id="display", answer="fail") if a.check_id == "display" else a for a in answers]  # display fail + touch pass
     result = recommend(snapshot([SCREEN], RECORDS, answers=answers))
     assert option(result, "resell_as_is").financial_status == "conditional"
     assert option(result, "repair_then_resell").financial_status != "complete"  # display repair is also unpriced

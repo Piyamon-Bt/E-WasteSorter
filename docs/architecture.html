@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReSpark Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: an engineering poster for a student project review: precise, calm, honest about what is measured.
+   IDEA: a lab poster that shows where each request goes and which hop costs money.
+   PICTURE: one wide system diagram: browser, backend, a free "on this machine" zone and a paid zone.
+   COLOUR and TYPE: oxford blue band, white panels, magenta only for paid calls; Red Hat Display + Text.
+   LAYOUT: title band with the key figures, diagram, end-to-end steps table, local models, guards. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f6fb,#070f26);--panel:light-dark(#ffffff,#0e1a3a);--ink:light-dark(#0b1f4b,#e8ecf7);
+  --muted:light-dark(#4a5a80,#9fb0d6);--line:light-dark(#cfd7ea,#22325c);--band:light-dark(#0b1f4b,#0b1f4b);
+  --paid:light-dark(#c40f52,#ff4f8a);--free:light-dark(#1d5fd1,#7fb0ff);--freebg:light-dark(#eef3fd,#0c1d45);--paidbg:light-dark(#fdeef3,#2a0f22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.4vw,50px);font-weight:700}
+h2{font-size:clamp(24px,2.6vw,32px);font-weight:700;margin-bottom:6px}
+h3{font-size:18px;font-weight:700}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--band);color:#fff}
+header p{color:#c9d4f2;max-width:68ch;margin:12px 0 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px;margin-top:28px}
+.kpi{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:14px 16px}
+.kpi b{display:block;font:700 clamp(24px,2.6vw,32px)/1.1 "Red Hat Display",sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{color:#c9d4f2;font-size:14px}
+.kpi.paid b{color:#ff6fa0}
+.lead{color:var(--muted);max-width:70ch;margin:0 0 20px}
+figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(12px,2vw,24px)}
+figure svg{display:block;width:100%;height:auto;color:var(--ink)}
+figcaption{color:var(--muted);font-size:14px;margin-top:12px}
+.diagram-scroll{overflow-x:auto}.diagram-scroll svg{min-width:760px}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:15px}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:13px}
+tr:last-child td{border-bottom:0}
+td code{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+table.steps{table-layout:fixed}
+.tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap}
+.tag.free{background:var(--freebg);color:var(--free)}.tag.paid{background:var(--paidbg);color:var(--paid)}
+.cost{font-variant-numeric:tabular-nums;font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card p{margin:8px 0 0;color:var(--muted);font-size:15px}
+.card dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:12px 0 0;font-size:14px}
+.card dt{color:var(--muted)}.card dd{margin:0}
+.note{font-size:13px;color:var(--muted)}
+ul.guards{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:10px}
+ul.guards li{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;font-size:15px}
+ul.guards b{display:block;font-family:"Red Hat Display",sans-serif}
+footer{color:var(--muted);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band"><div class="wrap">
+  <h1>ReSpark: two paid AI calls per device, everything else runs on this machine</h1>
+  <p>AI-powered e-waste sorter for one laptop or phone: photos in, then condition, grade, local prices, nearby shops and repair advice out. The AI only looks at photos and searches prices; every rule, number and ranking is plain, tested code.</p>
+  <div class="kpis">
+    <div class="kpi paid"><b>2</b><span>OpenAI calls per device: photo analysis and price search</span></div>
+    <div class="kpi paid"><b>~$0.12–0.15</b><span>OpenAI cost per device, from billed usage</span></div>
+    <div class="kpi"><b>3</b><span>local models: sharpness, device detector, text reader</span></div>
+    <div class="kpi"><b>160 + 41</b><span>automated backend + frontend tests, mock providers only</span></div>
+  </div>
+</div></header>
+
+<section class="band"><div class="wrap">
+  <h2>System</h2>
+  <p class="lead">The browser talks only to the local FastAPI backend, which holds the keys. Blue boxes run on this machine and cost nothing. Only the dashed zone leaves the machine, and only the magenta arrow (OpenAI) costs money.</p>
+  <figure>
+    <div class="diagram-scroll">
+    <svg viewBox="0 0 1120 600" role="img" aria-label="The React browser app calls the FastAPI backend. The backend runs photo checks, a text model and the rules engine locally, records usage in a ledger, and calls OpenAI for photo analysis and price search and Google Places for nearby shops.">
+      <defs>
+        <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker>
+        <marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#e0115f"/></marker>
+      </defs>
+      <g font-family="Red Hat Text, sans-serif" fill="currentColor">
+        <!-- Browser -->
+        <rect x="20" y="180" width="210" height="230" rx="12" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <text x="40" y="212" font-size="17" font-weight="700" font-family="Red Hat Display, sans-serif">Browser</text>
+        <text x="40" y="236" font-size="13" opacity=".75">React 19 · Vite · Tailwind</text>
+        <text x="40" y="268" font-size="13">1 Photos  2 Analyze</text>
+        <text x="40" y="290" font-size="13">3 Review  4 Checks</text>
+        <text x="40" y="312" font-size="13">5 Model  6 Location</text>
+        <text x="40" y="334" font-size="13">7 Results + report</text>
+        <text x="40" y="372" font-size="12" opacity=".75">State in memory only;</text>
+        <text x="40" y="390" font-size="12" opacity=".75">no keys, nothing saved</text>
+
+        <!-- Backend -->
+        <rect x="320" y="110" width="290" height="380" rx="12" fill="none" stroke="currentColor" stroke-width="2"/>
+        <text x="340" y="142" font-size="17" font-weight="700" font-family="Red Hat Display, sans-serif">FastAPI backend</text>
+        <text x="340" y="164" font-size="13" opacity=".75">localhost:8000 · Pydantic · keys in .env</text>
+        <g font-size="12.5" font-family="ui-monospace, Menlo, monospace">
+          <text x="340" y="200">/photos/check · /photos/preview</text>
+          <text x="340" y="224">/assessments/physical</text>
+          <text x="340" y="248">/assessments/follow-up</text>
+          <text x="340" y="272">/checks/plan · evaluate · chat</text>
+          <text x="340" y="296">/grade · /recommendations</text>
+          <text x="340" y="320">/market/prices</text>
+          <text x="340" y="344">/services/nearby</text>
+          <text x="340" y="368">/report · /standards · /usage</text>
+        </g>
+        <text x="340" y="412" font-size="12" opacity=".75">Mock mode swaps the providers</text>
+        <text x="340" y="430" font-size="12" opacity=".75">for labelled fixtures: zero cost</text>
+        <text x="340" y="466" font-size="12" opacity=".75">Stateless: photos read in memory</text>
+
+        <!-- Browser to backend -->
+        <line x1="232" y1="280" x2="316" y2="280" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)"/>
+        <line x1="316" y1="310" x2="232" y2="310" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)"/>
+        <text x="243" y="270" font-size="12">photos, JSON</text>
+        <text x="250" y="330" font-size="12">results</text>
+
+        <!-- Local zone -->
+        <rect x="690" y="16" width="410" height="330" rx="14" fill="#1d5fd1" fill-opacity=".07" stroke="#1d5fd1" stroke-width="1.5"/>
+        <text x="710" y="44" font-size="14" font-weight="700" fill="#1d5fd1">On this machine · free</text>
+        <g>
+          <rect x="710" y="60" width="180" height="78" rx="10" fill="none" stroke="currentColor"/>
+          <text x="724" y="84" font-size="14" font-weight="700">Photo checks</text>
+          <text x="724" y="104" font-size="12">MobileNetV3 sharpness</text>
+          <text x="724" y="122" font-size="12">Mask R-CNN framing</text>
+          <rect x="904" y="60" width="180" height="78" rx="10" fill="none" stroke="currentColor"/>
+          <text x="918" y="84" font-size="14" font-weight="700">Text reader</text>
+          <text x="918" y="104" font-size="12">multilingual-e5-small</text>
+          <text x="918" y="122" font-size="12">typed answers → level</text>
+          <rect x="710" y="154" width="374" height="112" rx="10" fill="none" stroke="currentColor"/>
+          <text x="724" y="178" font-size="14" font-weight="700">Rules engine (plain Python)</text>
+          <text x="724" y="200" font-size="12">safety gate · 0–4 levels · check chat scripts</text>
+          <text x="724" y="220" font-size="12">grade A–D · prices by grade and deductions</text>
+          <text x="724" y="240" font-size="12">repair cost · options · rankings · repair advice</text>
+          <text x="724" y="258" font-size="12" opacity=".75">report export</text>
+          <rect x="710" y="280" width="374" height="52" rx="10" fill="none" stroke="currentColor"/>
+          <text x="724" y="302" font-size="14" font-weight="700">Usage ledger</text>
+          <text x="724" y="322" font-size="12">reserves worst case before each paid call; budget cap</text>
+        </g>
+        <line x1="612" y1="160" x2="706" y2="100" stroke="currentColor" stroke-width="1.3" marker-end="url(#a)"/>
+        <line x1="612" y1="250" x2="706" y2="210" stroke="currentColor" stroke-width="1.3" marker-end="url(#a)"/>
+        <line x1="612" y1="300" x2="706" y2="306" stroke="currentColor" stroke-width="1.3" marker-end="url(#a)"/>
+        <text x="628" y="100" font-size="12">every photo</text>
+        <text x="622" y="210" font-size="12">all rules</text>
+        <text x="624" y="294" font-size="12">cost</text>
+
+        <!-- Paid zone -->
+        <rect x="690" y="372" width="410" height="212" rx="14" fill="#e0115f" fill-opacity=".06" stroke="#e0115f" stroke-width="1.5" stroke-dasharray="6 5"/>
+        <text x="710" y="400" font-size="14" font-weight="700" fill="#e0115f">Leaves this machine</text>
+        <rect x="710" y="414" width="374" height="96" rx="10" fill="none" stroke="#e0115f"/>
+        <text x="724" y="438" font-size="14" font-weight="700">OpenAI Responses API · gpt-6.1-terra</text>
+        <text x="724" y="460" font-size="12">photos → observations, 0–4 level, model candidates</text>
+        <text x="724" y="480" font-size="12">web search → cited local prices (by grade)</text>
+        <text x="724" y="498" font-size="12" opacity=".75">Structured Outputs · store=false · paid</text>
+        <rect x="710" y="522" width="374" height="50" rx="10" fill="none" stroke="currentColor"/>
+        <text x="724" y="544" font-size="14" font-weight="700">Google Places (New)</text>
+        <text x="724" y="562" font-size="12">nearby repair, buyback, recycling · Maps demo key, free</text>
+        <line x1="612" y1="390" x2="706" y2="460" stroke="#e0115f" stroke-width="2" marker-end="url(#ap)"/>
+        <line x1="612" y1="440" x2="706" y2="545" stroke="currentColor" stroke-width="1.3" marker-end="url(#a)"/>
+        <text x="636" y="390" font-size="12" fill="#e0115f" font-weight="600">2 calls</text>
+        <text x="612" y="532" font-size="12">3 searches</text>
+      </g>
+    </svg>
+    </div>
+    <figcaption>Only the backend holds API keys. Photos are re-encoded to JPEG (≤1600 px, EXIF and GPS removed) before any provider sees them, and nothing is stored after the request.</figcaption>
+  </figure>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>One device, end to end</h2>
+  <p class="lead">What each step does, where it runs and what it costs. A re-check only runs when the user adds new photos to dispute an observation.</p>
+  <table class="stack steps">
+    <colgroup><col style="width:12%"><col style="width:40%"><col style="width:24%"><col style="width:11%"><col style="width:13%"></colgroup>
+    <thead><tr><th>Step</th><th>What happens</th><th>Endpoint</th><th>Runs on</th><th>Cost</th></tr></thead>
+    <tbody id="steps"></tbody>
+  </table>
+  <p class="note">Costs come from 21 successful calls in the usage ledger, priced at gpt-6.1-terra list rates ($1 / $5 per 1M tokens, $10 per 1,000 web searches). OpenAI's billed total so far ($0.89) is about 23% below the ledger's estimate.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Models that run locally</h2>
+  <p class="lead">All three run with onnxruntime on the backend CPU in milliseconds to about a second, with no API key. Without the model files the app falls back safely.</p>
+  <div class="cards" id="models"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Guards built in</h2>
+  <ul class="guards" id="guards"></ul>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  Frontend: React 19, Vite, Tailwind v4, model-viewer. Backend: Python 3.10, FastAPI, Pydantic, pillow-heif, onnxruntime, tokenizers. Training: PyTorch on Apple M4 (MPS), exported to ONNX. Code and docs: <code>backend/</code>, <code>frontend/</code>, <code>ml/</code>, <code>docs/ARCHITECTURE.md</code>.
+</footer>
+
+<script>
+{
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+  const steps = [
+    ['1 Photos', 'Six required views. Each photo is checked as it is added: sharpness, device size in frame, cut-off edges, cover.', '/api/photos/check', 'free', 'Free'],
+    ['2 Analyze', 'All views go to the AI together: observations with evidence, a 0–4 level per part, and model candidates.', '/api/assessments/physical', 'paid', '~$0.02'],
+    ['3 Review', 'Agree, disagree or set your own level. Optional re-check with new photos keeps safety risks until disproved.', '/api/assessments/follow-up', 'paid', '~$0.01 a re-check'],
+    ['4 Checks', 'Safety gate first. Pass/Fail per function, level, standard numbers (battery %), and a quick-question chat.', '/api/checks/plan · evaluate · chat', 'free', 'Free'],
+    ['5 Model', 'User confirms brand, model and storage; ambiguous candidates are split into single models.', 'in the browser', 'free', 'Free'],
+    ['6 Location', 'Country and area, or current location for distances.', 'in the browser', 'free', 'Free'],
+    ['7 Results', 'Grade A–D, cited local prices by grade and shop deductions, nearby shops, options, rankings, repair advice, report.', '/api/grade · market/prices · services/nearby · recommendations · report', 'paid', '~$0.10–0.12 (shops free)']
+  ]
+  document.getElementById('steps').innerHTML = steps.map(s => `<tr><td><b>${esc(s[0])}</b></td><td>${esc(s[1])}</td><td><code>${esc(s[2])}</code></td><td><span class="tag ${s[3]}">${s[3] === 'paid' ? 'OpenAI' : 'Local'}</span></td><td class="cost">${esc(s[4])}</td></tr>`).join('')
+
+  const models = [
+    ['Sharpness model', 'Trained in this project', 'MobileNetV3-Small classifies each photo as sharp, out of focus or motion-blurred, on five crops.', [['Data', '1,129 sharp dataset photos, synthetic blur'], ['Result', '98.8% on synthetic validation'], ['Still to do', 'Real-photo test set (200–300 photos)']]],
+    ['Device detector', 'Pretrained, not trained here', 'Mask R-CNN (COCO) finds the phone or laptop: fill ratio, cut-off edges, and cover from the mask outline or a hand.', [['Weights', 'torchvision, BSD licence'], ['Speed', 'about 1 s per photo on CPU'], ['Limit', 'Misses some close-ups: warns only']]],
+    ['Text reader', 'Pretrained, ready to fine-tune', 'multilingual-e5-small reads answers typed in Thai or English and picks the closest 0–4 level; near-ties ask the user.', [['Check', '60 developer-written sentences'], ['Result', '44 right, 14 unclear, 2 wrong'], ['Still to do', 'Measure on real answers']]]
+  ]
+  document.getElementById('models').innerHTML = models.map(m => `<article class="card"><h3>${esc(m[0])}</h3><span class="tag free">${esc(m[1])}</span><p>${esc(m[2])}</p><dl>${m[3].map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></article>`).join('')
+
+  const guards = [
+    ['Safety first', 'A suspected swollen battery or liquid damage blocks power and charging checks until new photos disprove it.'],
+    ['Evidence, not guesses', 'Prices are kept only with a cited URL in the right country and currency; the AI never adjusts a price itself.'],
+    ['One shared scale', 'The same 0–4 descriptions go to the AI, the user and the price rules, so a level means the same to everyone.'],
+    ['Budget cap', 'Each paid call reserves its worst-case cost first and is refused if the project budget would be exceeded.'],
+    ['Privacy', 'No accounts, no database, nothing saved; reloading clears the assessment.'],
+    ['No silent fallback', 'In live mode a failed provider is reported as an error; simulated data never stands in for real data.']
+  ]
+  document.getElementById('guards').innerHTML = guards.map(g => `<li><b>${esc(g[0])}</b>${esc(g[1])}</li>`).join('')
+}
+</script>
+</body>
+</html>

@@ -6,8 +6,10 @@ import { useAssessment } from '../../state/AssessmentContext'
 import { useNavigation } from '../../state/Navigation'
 import { MAX_DETAIL_PHOTOS, selectDetailPhotos, selectMissingSlots } from '../../state/selectors'
 import { Button } from '../ui/Button'
+import { PhotoThumb } from '../ui/PhotoThumb'
 import { FilePickButton } from '../ui/FilePickButton'
 import { Notice } from '../ui/Notice'
+import { PhotoCheckStatus } from './PhotoCheckStatus'
 
 const GUIDANCE = [
   'Keep the device switched off for all photos. Power-on checks come later, after the physical review.',
@@ -29,6 +31,7 @@ export function PhotoUploader() {
   }
   const device = deviceById[state.deviceType]
   const missing = selectMissingSlots(state)
+  const needsRetake = state.photos.filter((p) => p.check?.issues.some((i) => i.blocking))
   const details = selectDetailPhotos(state)
   const processing = state.analysis.status === 'processing'
   const serverIssue = (slot: string) => state.photoProblems.imageIssues.filter((i) => i.view === slot)
@@ -58,7 +61,7 @@ export function PhotoUploader() {
   return (
     <div className="space-y-10">
       <p className="text-[15px] text-muted">
-        Assign each photo to its view. JPG, PNG or WebP, up to 10 MB each. The app checks that every slot is
+        Assign each photo to its view. JPG, PNG, WebP or HEIC (iPhone), up to 10 MB each. The app checks that every slot is
         filled and that photos are usable; it cannot confirm that a photo really shows the named view.
       </p>
 
@@ -72,7 +75,7 @@ export function PhotoUploader() {
               <p className="text-[13px] text-muted">{view.hint}</p>
               <div className="mt-2 aspect-[4/3] overflow-hidden rounded-md border border-line bg-faint">
                 {photo ? (
-                  <img src={photo.url} alt={`${view.label} photo`} className="size-full object-contain" />
+                  <PhotoThumb photo={photo} alt={`${view.label} photo`} className="size-full object-contain" />
                 ) : (
                   <div className="flex size-full items-center justify-center text-[13px] text-muted">No photo yet</div>
                 )}
@@ -94,6 +97,7 @@ export function PhotoUploader() {
                   </Button>
                 )}
               </div>
+              {photo && <PhotoCheckStatus photo={photo} />}
               {(errors[view.id] || issues.length > 0) && (
                 <ul className="mt-1 space-y-1 text-[14px]" aria-live="polite">
                   {errors[view.id] && <li className="text-danger">{errors[view.id]}</li>}
@@ -119,7 +123,8 @@ export function PhotoUploader() {
           <ul className="mt-3 flex flex-wrap gap-3" aria-label="Additional detail photos">
             {details.map((p, i) => (
               <li key={p.id} className="w-28">
-                <img src={p.url} alt={`Additional detail ${i + 1}`} className="aspect-square w-full rounded-md border border-line object-cover" />
+                <PhotoThumb photo={p} alt={`Additional detail ${i + 1}`} className="aspect-square w-full rounded-md border border-line object-cover" />
+                <PhotoCheckStatus photo={p} />
                 <Button variant="quiet" className="-ml-3" disabled={processing} aria-label={`Remove detail photo ${i + 1}`} onClick={() => actions.removePhoto(p.id)}>
                   Remove
                 </Button>
@@ -153,9 +158,14 @@ export function PhotoUploader() {
       </div>
 
       <div className="space-y-3">
-        <Button onClick={analyze} disabled={missing.length > 0 || processing || busy}>
+        <Button onClick={analyze} disabled={missing.length > 0 || processing || busy || needsRetake.length > 0}>
           {processing ? 'Analyzing…' : 'Analyze photos'}
         </Button>
+        {needsRetake.length > 0 && (
+          <p className="text-[15px] text-danger" aria-live="polite">
+            Retake {needsRetake.length === 1 ? 'one photo' : `${needsRetake.length} photos`} before analysis (see the notes above).
+          </p>
+        )}
         {missing.length > 0 && (
           <p className="text-[15px] text-muted" aria-live="polite">
             Still needed: {missing.map((m) => m.label).join(', ')}.

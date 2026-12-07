@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from .common import DeviceType, ProviderIssue, ResultSource
+from .standards import Grade
 
 PriceType = Literal[
     "asking_price",  # active listing
@@ -12,6 +13,7 @@ PriceType = Literal[
     "part_price",  # part only, no labor
     "repair_labor",  # labor only
     "repair_quote",  # combined part + labor
+    "deduction",  # a shop's published price reduction for one defect (applies_to names the issue)
 ]
 DeviceState = Literal["working", "damaged_or_faulty", "any", "not_applicable"]
 PartQuality = Literal["genuine", "aftermarket", "unknown", "not_applicable"]
@@ -22,11 +24,11 @@ class ConfirmedIdentity(BaseModel):
     """Identity as confirmed by the user. Separate from what the photos prove."""
 
     status: Literal["confirmed", "candidate_selected", "unknown"]
-    brand: str | None = None
-    model: str | None = None
-    variant: str | None = None
-    storage: str | None = None
-    ram: str | None = None
+    brand: str | None = Field(default=None, max_length=80)
+    model: str | None = Field(default=None, max_length=80)
+    variant: str | None = Field(default=None, max_length=80)
+    storage: str | None = Field(default=None, max_length=80)
+    ram: str | None = Field(default=None, max_length=80)
     evidence_verified: bool = False
 
     def label(self) -> str:
@@ -67,6 +69,10 @@ class PriceRecord(BaseModel):
     matching_conditions: str
     limitations: str
     simulated: bool
+    # The condition grade the source page itself states (A best … D worst), never the user's device grade.
+    condition_grade: Grade | Literal["unspecified"] = "unspecified"
+    # For deductions: the issue id from the research brief this reduction applies to.
+    applies_to: str | None = None
 
 
 class ChannelStatus(BaseModel):
@@ -75,16 +81,29 @@ class ChannelStatus(BaseModel):
     note: str
 
 
+class PriceIssue(BaseModel):
+    """One rated issue, e.g. id "obs-1", label "Screen", level 3, detail = the matched anchor."""
+
+    id: str
+    label: str
+    level: int
+    detail: str
+
+
 class PriceRequest(BaseModel):
     device_type: DeviceType
     identity: ConfirmedIdentity
-    country: str = Field(min_length=2, max_length=2)
-    area: str | None = None
+    country: str = Field(pattern=r"^[A-Za-z]{2}$", description="ISO 3166-1 alpha-2 country code")
+    area: str | None = Field(default=None, max_length=100)
     condition_summary: list[str] = []
     damaged_parts: list[str] = []
     failed_checks: list[str] = []
     # True when charging failed with a charger the user knows works (accessory ruled out).
     accessory_ruled_out: bool = False
+    # Device grade and the rated issues behind it, so prices can be searched for this condition.
+    grade: Grade | None = None
+    issues: list[PriceIssue] = []
+    measurements: dict[str, float] = {}
 
 
 class PriceResearch(BaseModel):
@@ -104,10 +123,10 @@ class PriceResearch(BaseModel):
 
 class ServicesRequest(BaseModel):
     device_type: DeviceType
-    country: str = Field(min_length=2, max_length=2)
-    area: str | None = None
-    latitude: float | None = None
-    longitude: float | None = None
+    country: str = Field(pattern=r"^[A-Za-z]{2}$", description="ISO 3166-1 alpha-2 country code")
+    area: str | None = Field(default=None, max_length=100)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
     needs: list[ServiceCategory] = ["repair", "buyback", "recycling"]
 
 

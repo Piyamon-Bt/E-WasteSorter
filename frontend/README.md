@@ -28,9 +28,11 @@ src/
   components/
     assessment/  DevicePicker, PhotoUploader, AnalysisStatus, ReviewPanel, FunctionalityForm,
                  IdentityForm, LocationForm, ResultsSummary
-    layout/      AppSidebar, MobileNavigation, ModeBanner, NavList, ProgressRail, JourneySection…
+    layout/      HomeHero, AppSidebar, MobileNavigation, ModeBanner, NavList, ProgressRail, JourneySection…
     media/, ui/
 ```
+
+The page opens on a home hero (`components/layout/HomeHero.tsx`) whose illustration is `public/assets/images/home-hero.webp`, used as a CSS background. **Start assessment** scrolls down to step 01 on the same page; a URL with a step anchor (for example `#device`) jumps straight to that step. Replace the image file to change the artwork (keep a white background).
 
 Assessment data (photos as object URLs, answers, results) lives only in React state. Nothing goes into `localStorage`, and reloading clears everything. Object URLs are revoked when photos are removed or the assessment is reset.
 

@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { buildIdentity, emptyFields } from '../lib/identity'
-import type { FunctionalPlan, IdentitySuggestion, PhysicalAssessment } from '../types/api'
+import type { CheckChatResult, FunctionalPlan, IdentitySuggestion, PhysicalAssessment } from '../types/api'
 import type { SlotPhoto } from '../types/assessment'
-import { assessmentReducer, createInitialState, type AssessmentState } from './assessmentReducer'
+import { assessmentReducer, createInitialState, type Action, type AssessmentState } from './assessmentReducer'
 import { selectCompleted, selectMissingSlots, selectReviews, selectSnapshot, selectUnreviewed } from './selectors'
 
-const photo = (slot: string): SlotPhoto => ({ id: `p-${slot}`, file: {} as File, url: `blob:${slot}`, slot, width: 800, height: 600 })
+const photo = (slot: string): SlotPhoto => ({ id: `p-${slot}`, file: {} as File, url: `blob:${slot}`, slot, width: 800, height: 600, preview: true })
 
 const physical: PhysicalAssessment = {
   source: 'simulated',
   model: 'mock-fixture',
   device_type: 'mobile',
   observations: [
-    { id: 'obs-1', kind: 'physical_damage', part: 'Front glass', description: '', views: ['front'], visible_evidence: '', uncertainty: 'medium', uncertainty_reason: '', risk_type: null },
-    { id: 'obs-2', kind: 'unassessable', part: 'Internals', description: '', views: [], visible_evidence: '', uncertainty: 'high', uncertainty_reason: '', risk_type: null },
+    { id: 'obs-1', kind: 'physical_damage', part: 'Front glass', description: '', views: ['front'], visible_evidence: '', uncertainty: 'medium', uncertainty_reason: '', risk_type: null, part_category: 'other', severity: null, severity_reason: '' },
+    { id: 'obs-2', kind: 'unassessable', part: 'Internals', description: '', views: [], visible_evidence: '', uncertainty: 'high', uncertainty_reason: '', risk_type: null, part_category: 'other', severity: null, severity_reason: '' },
   ],
   unassessable_areas: [],
   identity: { evidence_strength: 'strong', candidates: [{ brand: 'Acme', model: 'P1', evidence: 'logo' }], visible_specs: [], notes: '' },
@@ -115,5 +115,66 @@ describe('defaults', () => {
     const s = createInitialState()
     expect(s.deviceType).toBe('laptop')
     expect(selectMissingSlots(s)).toHaveLength(6)
+  })
+})
+
+describe('levels and follow-up questions', () => {
+  const ready = () => {
+    let s = createInitialState()
+    s = assessmentReducer(s, { type: 'checks/answer', checkId: 'battery', answer: 'fail' })
+    return s
+  }
+
+  it('stores a user level and a measurement for a check', () => {
+    let s = assessmentReducer(ready(), { type: 'checks/level', checkId: 'battery', level: 3 })
+    s = assessmentReducer(s, { type: 'checks/measure', checkId: 'battery', measureId: 'battery_health_pct', value: 76 })
+    expect(s.checkAnswers.battery).toMatchObject({ answer: 'fail', level: 3, level_source: 'user', measurements: { battery_health_pct: 76 } })
+    s = assessmentReducer(s, { type: 'checks/measure', checkId: 'battery', measureId: 'battery_health_pct', value: null })
+    expect(s.checkAnswers.battery.measurements).toEqual({})
+  })
+
+  const reply = (seq: number, over: Partial<CheckChatResult> = {}): Action => ({
+    type: 'chat/success',
+    key: 0,
+    checkId: 'battery',
+    seq,
+    result: { reply: 'How long does it last?', quick_replies: ['A day', 'Hours'], done: false, summary: null, turn: 1, source: 'local', model: null, ...over },
+  })
+
+  it('keeps the chat history and applies the summary with its details', () => {
+    let s = ready()
+    s = assessmentReducer(s, { type: 'chat/send', checkId: 'battery', text: null })
+    s = assessmentReducer(s, { ...reply(1), key: s.inputKey } as Action)
+    expect(s.checkChats.battery.quickReplies).toEqual(['A day', 'Hours'])
+    s = assessmentReducer(s, { type: 'chat/send', checkId: 'battery', text: 'Hours' })
+    const summary = { suggested_level: 3, details: ['Lasts a few hours'], likely_causes: [], explanation: '', confidence: 'medium' as const }
+    s = assessmentReducer(s, { ...reply(2, { reply: 'Thanks', quick_replies: [], done: true, summary }), key: s.inputKey } as Action)
+    expect(s.checkChats.battery.messages.map((m) => m.role)).toEqual(['assistant', 'user', 'assistant'])
+    s = assessmentReducer(s, { type: 'chat/apply', checkId: 'battery' })
+    expect(s.checkAnswers.battery).toMatchObject({ answer: 'fail', level: 3, level_source: 'follow_up', details: ['Lasts a few hours'] })
+    expect(s.checkChats.battery.summary).not.toBeNull()
+  })
+
+  it('a minor level from the chat counts as a pass', () => {
+    let s = ready()
+    s = assessmentReducer(s, { type: 'chat/send', checkId: 'battery', text: 'fine' })
+    const summary = { suggested_level: 1, details: [], likely_causes: [], explanation: '', confidence: 'medium' as const }
+    s = assessmentReducer(s, { ...reply(1, { done: true, summary }), key: s.inputKey } as Action)
+    s = assessmentReducer(s, { type: 'chat/apply', checkId: 'battery' })
+    expect(s.checkAnswers.battery).toMatchObject({ answer: 'pass', level: 1 })
+  })
+
+  it('ignores a reply to an older message', () => {
+    let s = ready()
+    s = assessmentReducer(s, { type: 'chat/send', checkId: 'battery', text: 'first' })
+    s = assessmentReducer(s, { type: 'chat/send', checkId: 'battery', text: 'second' })
+    s = assessmentReducer(s, { ...reply(1), key: s.inputKey } as Action)
+    expect(s.checkChats.battery.status).toBe('processing')
+  })
+
+  it('a pass clears the level', () => {
+    let s = assessmentReducer(ready(), { type: 'checks/level', checkId: 'battery', level: 2 })
+    s = assessmentReducer(s, { type: 'checks/answer', checkId: 'battery', answer: 'pass' })
+    expect(s.checkAnswers.battery.level).toBeNull()
   })
 })

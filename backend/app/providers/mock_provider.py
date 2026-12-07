@@ -153,6 +153,16 @@ def research_prices(req: PriceRequest, scenarios: list[RepairScenario], scenario
     records.append(rec("asking_price", "Used, damaged or faulty", p["asking_damaged"], "damaged_or_faulty", "not_applicable", None))
     records.append(rec("buyback_offer", "Shop buyback, working", p["buyback_working"], "working", "not_applicable", None))
     records.append(rec("buyback_offer", "Shop buyback, damaged", p["buyback_damaged"], "damaged_or_faulty", "not_applicable", None))
+    if req.grade:
+        # Graded offers and per-defect deductions, as many buyback shops publish them.
+        for g, amount in p["buyback_grades"].items():
+            r = rec("buyback_offer", f"Shop buyback, grade {g}", amount, "any", "not_applicable", None)
+            records.append(r.model_copy(update={"condition_grade": g}))
+        for issue in req.issues:
+            if issue.level in fx.DEDUCTIONS:
+                r = rec("deduction", f"Deduction: {issue.label} (level {issue.level})", fx.DEDUCTIONS[issue.level],
+                        "not_applicable", "not_applicable", None)
+                records.append(r.model_copy(update={"applies_to": issue.id}))
     for s in scenarios:
         for price_type, quality, amount in p["quotes"].get(s.id, []):
             records.append(rec(price_type, s.title, amount, "not_applicable", quality, s.id))

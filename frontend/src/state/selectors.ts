@@ -23,6 +23,7 @@ export function selectReviews(s: AssessmentState): ObservationReview[] {
     observation_id: o.id,
     response: s.reviews[o.id]?.response ?? null,
     note: s.reviews[o.id]?.note ?? '',
+    user_severity: s.reviews[o.id]?.userSeverity ?? null,
     follow_ups: s.followUps[o.id] ?? [],
   }))
 }

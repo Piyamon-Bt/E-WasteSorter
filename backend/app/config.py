@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     google_maps_api_key: str = ""
 
     # Network
+    # Comma-separated list of browser origins allowed by CORS (the frontend dev server).
     frontend_origin: str = "http://localhost:5288"
     request_timeout_seconds: float = 90.0
     max_retries: int = 1  # extra attempts after the first; each attempt is budgeted
@@ -31,6 +32,9 @@ class Settings(BaseSettings):
     max_images_per_request: int = 12
     min_image_side_px: int = 480
     api_image_max_side_px: int = 1600  # images are downscaled before being sent to the AI provider
+    # Local photo-quality models (backend/models/*.onnx, made by ml/export_onnx.py). Free: no API calls.
+    # When a model file is missing, the check falls back to a simple edge heuristic (warnings only).
+    photo_quality_models: bool = True
 
     # Per-assessment limits (kept in memory only)
     max_calls_per_assessment: int = 12
@@ -59,6 +63,10 @@ class Settings(BaseSettings):
     @classmethod
     def _relative_to_backend(cls, value: Path) -> Path:
         return value if value.is_absolute() else BACKEND_DIR / value
+
+    @property
+    def frontend_origins(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.frontend_origin.split(",") if o.strip()]
 
     @property
     def is_mock(self) -> bool:

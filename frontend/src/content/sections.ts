@@ -15,6 +15,8 @@ export interface SectionConfig {
   mediaSide: 'left' | 'right'
   /** Give the media half the row and let it extend into the outer margin (for wide scenes). */
   mediaWide?: boolean
+  /** No side media: content uses the full row (dense pages such as Results). */
+  fullWidth?: boolean
 }
 
 export const sections: SectionConfig[] = [
@@ -55,6 +57,8 @@ export const sections: SectionConfig[] = [
     intro:
       'Simple checks you can do without opening the device. Unknown is never treated as working, and missing answers keep the result conditional.',
     mediaSide: 'left',
+    // Check cards, level scales and measurement help need the full width.
+    fullWidth: true,
   },
   {
     id: 'identity',
@@ -79,8 +83,9 @@ export const sections: SectionConfig[] = [
     navLabel: 'Results',
     heading: 'Compare your options',
     intro:
-      'Physical findings first, then functional results, local prices and services, and two separate rankings: financial value and resource use.',
+      'What we found, what it is worth, and what we suggest you do next. Tap (?) for any term you are not sure about.',
     mediaSide: 'right',
+    fullWidth: true,
   },
 ]
 

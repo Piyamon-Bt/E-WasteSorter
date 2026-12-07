@@ -21,6 +21,7 @@ interface AssessmentActions {
   startAnalysis(): void
   respond(observationId: string, response: UserResponse): void
   setReviewNote(observationId: string, note: string): void
+  setUserSeverity(observationId: string, level: number | null): void
   addExtraPhotos(observationId: string, photos: SlotPhoto[]): void
   removeExtraPhoto(observationId: string, photoId: string): void
   requestFollowUp(observationId: string): void
@@ -28,6 +29,11 @@ interface AssessmentActions {
   answerCheck(checkId: string, answer: CheckAnswer): void
   setCheckNote(checkId: string, note: string): void
   setAccessoryCheck(checkId: string, accessory: AccessoryCheck): void
+  setCheckLevel(checkId: string, level: number | null): void
+  setMeasurement(checkId: string, measureId: string, value: number | null): void
+  /** Next step in the local chat about one check (null text starts it), or asks it to wrap up. */
+  sendChat(checkId: string, text: string | null, finish?: boolean): void
+  applyChatSummary(checkId: string): void
   submitChecks(): void
   setIdentity(identity: ConfirmedIdentity): void
   setLocation(location: LocationState): void
@@ -74,6 +80,19 @@ export function AssessmentProvider({ children }: { children: ReactNode }) {
       mockScenario: stateRef.current.mockScenario,
     })
 
+    // Sharpness and framing check right after a photo is added (local models, free). Failures only
+    // mean no early feedback: the same checks run again on analysis.
+    const checkPhoto = (photo: SlotPhoto) => {
+      dispatch({ type: 'photos/check', id: photo.id, check: { status: 'checking', quality: null, issues: [] } })
+      api
+        .checkPhoto(photo.file, photo.slot, stateRef.current.deviceType)
+        .then((r) => dispatch({ type: 'photos/check', id: photo.id, check: { status: 'done', quality: r.quality, issues: r.issues } }))
+        .catch((err: unknown) => {
+          const issues = err instanceof ApiError ? err.imageIssues : []
+          dispatch({ type: 'photos/check', id: photo.id, check: { status: issues.length ? 'done' : 'unavailable', quality: null, issues } })
+        })
+    }
+
     const a: AssessmentActions = {
       setDevice(deviceType) {
         if (stateRef.current.deviceType !== deviceType) revokeAll(stateRef.current)
@@ -82,9 +101,11 @@ export function AssessmentProvider({ children }: { children: ReactNode }) {
       setSlotPhoto(slot, photo) {
         stateRef.current.photos.filter((p) => p.slot === slot).forEach((p) => URL.revokeObjectURL(p.url))
         dispatch({ type: 'photos/set', slot, photo })
+        checkPhoto(photo)
       },
       addDetailPhotos(photos) {
         dispatch({ type: 'photos/addDetail', photos })
+        photos.forEach(checkPhoto)
       },
       removePhoto(id) {
         const photo = stateRef.current.photos.find((p) => p.id === id)
@@ -119,6 +140,9 @@ export function AssessmentProvider({ children }: { children: ReactNode }) {
 
       respond(id, response) {
         dispatch({ type: 'review/respond', id, response })
+      },
+      setUserSeverity(id, level) {
+        dispatch({ type: 'review/severity', id, level })
       },
       setReviewNote(id, note) {
         dispatch({ type: 'review/note', id, note })
@@ -181,6 +205,41 @@ export function AssessmentProvider({ children }: { children: ReactNode }) {
       setAccessoryCheck(checkId, accessory) {
         dispatch({ type: 'checks/accessory', checkId, accessory })
       },
+      setCheckLevel(checkId, level) {
+        dispatch({ type: 'checks/level', checkId, level })
+      },
+      setMeasurement(checkId, measureId, value) {
+        dispatch({ type: 'checks/measure', checkId, measureId, value })
+      },
+      sendChat(checkId, text, finish = false) {
+        const s = stateRef.current
+        if (!s.deviceType || !s.analysis.data || s.checkChats[checkId]?.status === 'processing') return
+        dispatch({ type: 'chat/send', checkId, text })
+        const after = stateRef.current
+        const chat = after.checkChats[checkId]
+        const answer = after.checkAnswers[checkId]
+        const key = after.inputKey
+        const seq = chat.seq
+        api
+          .checkChat(
+            {
+              device_type: s.deviceType,
+              check_id: checkId,
+              answer: answer?.answer ?? null,
+              measurements: answer?.measurements ?? {},
+              messages: chat.messages,
+              finish,
+              observations: selectEffectiveObservations(after).filter((o) => !o.withdrawn).map((o) => o.current),
+              reviews: selectReviews(after),
+            },
+            ctx(),
+          )
+          .then((result) => dispatch({ type: 'chat/success', key, checkId, seq, result }))
+          .catch((err: unknown) => dispatch({ type: 'chat/failure', key, checkId, seq, error: message(err) }))
+      },
+      applyChatSummary(checkId) {
+        dispatch({ type: 'chat/apply', checkId })
+      },
       submitChecks() {
         const s = stateRef.current
         if (!s.deviceType || !s.analysis.data) return
@@ -215,20 +274,28 @@ export function AssessmentProvider({ children }: { children: ReactNode }) {
         const loc = s.location
         announce('Searching local prices and services.')
 
+        // The grade (plain rules, no AI) goes with the price search, so prices match the device condition.
+        const measurements = Object.assign({}, ...outcomes.map((o) => o.measurements ?? {})) as Record<string, number>
+        const { deviceType, identity } = s
         const prices = api
-          .prices(
+          .grade({ device_type: s.deviceType, physical: s.analysis.data, reviews: selectReviews(s), functional: s.functional.data })
+          .catch(() => null)
+          .then((graded) => api.prices(
             {
-              device_type: s.deviceType,
-              identity: s.identity,
+              device_type: deviceType,
+              identity,
               country: loc.country,
               area: loc.area || null,
               condition_summary: observations.filter((o) => o.kind !== 'unassessable').map((o) => `${o.kind}: ${o.part}`),
               damaged_parts: observations.filter((o) => o.kind === 'physical_damage').map((o) => o.part),
               failed_checks: failed,
               accessory_ruled_out: accessoryRuledOut,
+              grade: graded?.grade.grade ?? null,
+              issues: graded?.issues ?? [],
+              measurements,
             },
             ctx(),
-          )
+          ))
           .then((p: PriceResearch) => (dispatch({ type: 'research/partial', key, prices: p }), p))
         const services = api
           .services(

@@ -23,6 +23,8 @@ def configure(monkeypatch, tmp_path):
             "PROJECT_BUDGET_THB": "4000",
             "PRIOR_SPEND_THB": "0",
             "MAX_RETRIES": "0",
+            # Tests use the edge heuristic; the ONNX models are tested with fakes in test_photo_quality.py.
+            "PHOTO_QUALITY_MODELS": "false",
         }
         values.update({k.upper(): str(v) for k, v in overrides.items()})
         for key, value in values.items():

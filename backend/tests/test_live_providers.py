@@ -146,6 +146,20 @@ def test_uncited_foreign_or_wrong_currency_records_are_dropped(configure, monkey
     assert "Used" not in json.dumps(entry)  # ledger holds no content
 
 
+def test_inline_citations_are_removed_from_price_text(configure, monkeypatch):
+    settings = configure(app_mode="live", openai_api_key="sk-test")
+    url = "https://shop.example.th/used.html"
+    record = {**rec(url), "matching_conditions": "512GB, used; working normally. ([shop.example.th](https://shop.example.th/used.html))",
+              "limitations": "See https://shop.example.th/used.html for stock.", "item": "[iPhone 17 Pro](https://shop.example.th/p)"}
+    fake_openai(monkeypatch, settings, result=price_response([record], cited=[url]))
+    result = price_research.research(settings, "a" * 16, PriceRequest(device_type="mobile", identity=KNOWN, country="TH"), None)
+    r = result.records[0]
+    assert r.matching_conditions == "512GB, used; working normally."
+    assert r.limitations == "See for stock."
+    assert r.item == "iPhone 17 Pro"
+    assert r.source_url == url  # the source link itself is kept
+
+
 def test_physical_live_timeout_returns_http_error(configure, monkeypatch):
     from fastapi.testclient import TestClient
 

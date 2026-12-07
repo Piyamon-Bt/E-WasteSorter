@@ -1,4 +1,4 @@
-import { Check, Download, ExternalLink, Loader2, Printer } from 'lucide-react'
+import { ArrowRight, Check, Download, Loader2, Printer, Recycle } from 'lucide-react'
 import { useState } from 'react'
 import { viewLabel } from '../../content/devices'
 import {
@@ -9,13 +9,19 @@ import {
   kindLabels,
   kindOrder,
   priceTypeLabels,
-  serviceCategoryLabels,
 } from '../../content/labels'
 import { effectiveObservation, hasOpenRisk, isWithdrawn } from '../../lib/observations'
 import { useAssessment } from '../../state/AssessmentContext'
 import { useNavigation } from '../../state/Navigation'
 import type { ActionOption, ProviderIssue, Ranking } from '../../types/api'
 import { Button } from '../ui/Button'
+import { toneClasses, type Tone } from '../../lib/tones'
+import { StatusPill } from '../ui/StatusPill'
+import { ResultsGlance } from './ResultsGlance'
+import { PriceCards, ShopCards } from './MarketCards'
+import { actionIcons, priceTypeIcons } from '../../content/icons'
+import { InfoTip } from '../ui/InfoTip'
+import { GradeCard, RepairAdviceList } from './RepairAdviceList'
 import { Notice } from '../ui/Notice'
 
 function Heading({ children }: { children: string }) {
@@ -48,83 +54,124 @@ function Progress({ label, done }: { label: string; done: boolean }) {
   )
 }
 
-const financialStatusLabels = {
-  complete: 'Evidence complete',
-  conditional: 'Conditional estimate',
-  insufficient: 'Insufficient price data',
-} as const
+const financialStatus: Record<ActionOption['financial_status'], { label: string; tone: Tone }> = {
+  complete: { label: 'Solid estimate', tone: 'good' },
+  conditional: { label: 'Rough estimate', tone: 'warn' },
+  insufficient: { label: 'Not enough data', tone: 'neutral' },
+}
 
-function OptionCard({ option }: { option: ActionOption }) {
+const kindTone: Record<string, Tone> = {
+  suspected_safety_risk: 'bad',
+  physical_damage: 'bad',
+  cosmetic_wear: 'warn',
+  unassessable: 'neutral',
+}
+
+const checkTone = (status: string): Tone =>
+  status === 'pass' ? 'good' : status === 'fail' ? 'bad' : status === 'blocked_by_safety' ? 'bad' : 'warn'
+
+function OptionCard({ option, badges }: { option: ActionOption; badges: string[] }) {
   const isSale = option.action === 'resell_as_is' || option.action === 'repair_then_resell'
+  const status = financialStatus[option.financial_status]
+  const Icon = actionIcons[option.action]
   return (
-    <li className="rounded-lg border border-line p-5 print-break-avoid">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h4 className="text-[17px] font-medium text-ink">{option.title}</h4>
-        <span className="rounded-full border border-line px-2.5 py-0.5 text-[12px] text-muted">
-          {financialStatusLabels[option.financial_status]}
-        </span>
+    <li className={`rounded-lg border border-l-4 border-line p-5 print-break-avoid ${toneClasses[status.tone].border}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="flex items-center gap-2 text-[17px] font-semibold text-ink">
+          <Icon aria-hidden className="size-5 text-muted" />
+          {actionLabels[option.action]}
+        </h4>
+        <div className="flex flex-wrap gap-1.5">
+          {badges.map((b) => (
+            <span key={b} className="rounded-full bg-ink px-2.5 py-0.5 text-[12px] font-medium text-white">
+              {b}
+            </span>
+          ))}
+          <StatusPill tone={status.tone}>{status.label}</StatusPill>
+          <InfoTip term="estimate" label={status.label} />
+        </div>
       </div>
       <p className="mt-1 text-[15px] text-ink">{option.summary}</p>
-      {option.sale_channels.length > 0 && (
-        <div className="mt-3">
-          <p className="text-[13px] tracking-[0.06em] text-muted uppercase">Sale channels (kept separate)</p>
-          <ul className="mt-1 space-y-0.5 text-[14px] text-ink">
-            {option.sale_channels.map((c) => (
-              <li key={c.price_type + c.device_state}>
-                {priceTypeLabels[c.price_type]}, {c.device_state.replaceAll('_', ' ')}: {formatMoney(c.range)}{' '}
-                <span className="text-muted">
-                  ({c.records} record{c.records === 1 ? '' : 's'}){c.used_for_calculation ? ' · used below' : ''}
-                </span>
-              </li>
-            ))}
-          </ul>
+
+      <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-2 rounded-md bg-faint px-4 py-3">
+        <div>
+          <p className="flex items-center gap-1 text-[13px] text-muted">
+            {isSale ? 'You keep' : option.action === 'recycle' ? 'Value' : 'You save (not cash)'}
+            <InfoTip term={isSale ? 'net' : 'avoided_cost'} label={isSale ? 'You keep' : 'You save'} />
+          </p>
+          {(isSale ? option.net_proceeds : option.avoided_cost) ? (
+            <p className="text-[22px] font-semibold text-ink tabular-nums">
+              {formatMoney(isSale ? option.net_proceeds : option.avoided_cost)}
+            </p>
+          ) : (
+            <p className="text-[15px] text-muted">Not enough price data</p>
+          )}
         </div>
-      )}
-      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[14px]">
-        {isSale && (
-          <>
-            <dt className="text-muted">Gross sale</dt>
-            <dd className="text-ink">{formatMoney(option.gross_sale)}</dd>
-          </>
+        {(isSale || option.action.startsWith('repair')) && (
+          <p className="pb-1 text-[13px] text-muted tabular-nums">
+            {isSale && <>Sale {formatMoney(option.gross_sale)}</>}
+            {option.action.startsWith('repair') && (
+              <>
+                {isSale ? ' − ' : ''}Repair {formatMoney(option.repair_cost)}
+                {option.repair_cost && !option.repair_cost_complete && ' (incomplete)'}
+              </>
+            )}
+          </p>
         )}
-        {option.action.startsWith('repair') && (
-          <>
-            <dt className="text-muted">Repair cost</dt>
-            <dd className="text-ink">
-              {formatMoney(option.repair_cost)}
-              {option.repair_cost && !option.repair_cost_complete && <span className="text-muted"> (incomplete)</span>}
-            </dd>
-          </>
-        )}
-        {isSale ? (
-          <>
-            <dt className="text-muted">Net proceeds</dt>
-            <dd className="font-medium text-ink">{formatMoney(option.net_proceeds)}</dd>
-          </>
-        ) : option.action !== 'recycle' ? (
-          <>
-            <dt className="text-muted">Avoided cost (not cash)</dt>
-            <dd className="font-medium text-ink">{formatMoney(option.avoided_cost)}</dd>
-          </>
-        ) : null}
-      </dl>
-      <p className="mt-2 text-[13px] text-muted">{option.financial_note}</p>
-      {[
-        ['Before you do this', option.prerequisites],
-        ['Tradeoffs', option.tradeoffs],
-        ['Uncertainty', option.uncertainty],
-      ].map(([title, items]) =>
-        (items as string[]).length ? (
-          <div key={title as string} className="mt-3">
-            <p className="text-[13px] tracking-[0.06em] text-muted uppercase">{title as string}</p>
-            <ul className="mt-1 space-y-1 text-[14px] text-ink">
-              {(items as string[]).map((x) => (
-                <li key={x}>– {x}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null,
+      </div>
+
+      {option.prerequisites[0] && (
+        <p className="mt-3 flex gap-2 text-[14px] text-ink">
+          <ArrowRight aria-hidden className="mt-0.5 size-4 shrink-0 text-accent" />
+          <span>
+            <span className="text-muted">First: </span>
+            {option.prerequisites[0]}
+          </span>
+        </p>
       )}
+
+      <details className="mt-2 text-[14px]">
+        <summary className="min-h-9 cursor-pointer py-1 text-accent">More details</summary>
+        <div className="space-y-3 pt-1">
+          {option.sale_channels.length > 0 && (
+            <div>
+              <p className="text-[13px] text-muted">Prices found</p>
+              <ul className="mt-1 space-y-0.5 text-ink">
+                {option.sale_channels.map((c) => {
+                  const PIcon = priceTypeIcons[c.price_type]
+                  return (
+                    <li key={c.price_type + c.device_state}>
+                      <PIcon aria-hidden className="mr-1.5 inline size-3.5 align-[-2px] text-muted" />
+                      {priceTypeLabels[c.price_type]} ({c.device_state.replaceAll('_', ' ')}): {formatMoney(c.range)}{' '}
+                      <span className="text-muted">
+                        ({c.records} record{c.records === 1 ? '' : 's'}){c.used_for_calculation ? ' · used' : ''}
+                      </span>
+                      {c.note && <span className="block text-[13px] text-muted">{c.note}</span>}
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          )}
+          {[
+            ['Before you do this', option.prerequisites.slice(1)],
+            ['Keep in mind', option.tradeoffs],
+            ['Not certain', option.uncertainty],
+          ].map(([title, items]) =>
+            (items as string[]).length ? (
+              <div key={title as string}>
+                <p className="text-[13px] text-muted">{title as string}</p>
+                <ul className="mt-1 space-y-1 text-ink">
+                  {(items as string[]).map((x) => (
+                    <li key={x}>– {x}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null,
+          )}
+          <p className="text-[13px] text-muted">{option.financial_note}</p>
+        </div>
+      </details>
     </li>
   )
 }
@@ -134,9 +181,18 @@ function RankingList({ title, ranking }: { title: string; ranking: Ranking }) {
     <div className="min-w-0">
       <h4 className="text-[17px] font-medium text-ink">{title}</h4>
       {ranking.order.length ? (
-        <ol className="mt-2 list-decimal space-y-1 pl-5 text-[15px] text-ink">
-          {ranking.order.map((a) => (
-            <li key={a}>{actionLabels[a]}</li>
+        <ol className="mt-2 space-y-1.5 text-[15px] text-ink">
+          {ranking.order.map((a, i) => (
+            <li key={a} className="flex items-center gap-2">
+              <span
+                className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-medium tabular-nums ${
+                  i === 0 ? 'bg-accent text-white' : 'bg-faint text-muted'
+                }`}
+              >
+                {i + 1}
+              </span>
+              <span className={i === 0 ? 'font-semibold' : ''}>{actionLabels[a]}</span>
+            </li>
           ))}
         </ol>
       ) : (
@@ -217,9 +273,22 @@ export function ResultsSummary() {
         </p>
       )}
 
+      {recommendation?.grade && <GradeCard grade={recommendation.grade} />}
+      {recommendation && <ResultsGlance />}
+
+      {recommendation && recommendation.repair_advice.length > 0 && (
+        <section className="space-y-4" aria-label="Repair advice">
+          <Heading>Should you fix it?</Heading>
+          <p className="text-[15px] text-muted">
+            Most urgent first. Repair costs and price changes come from local shop prices, not guessed by the AI.
+          </p>
+          <RepairAdviceList advice={recommendation.repair_advice} />
+        </section>
+      )}
+
       {/* 1. Physical findings first */}
       <section className="space-y-4" aria-label="Physical findings">
-        <Heading>Physical findings</Heading>
+        <Heading>What we saw in the photos</Heading>
         <ul className="space-y-3">
           {observations.map((o) => {
             const history = followUps[o.id] ?? []
@@ -228,7 +297,10 @@ export function ResultsSummary() {
             const response = reviews[o.id]?.response
             return (
               <li key={o.id} className={`text-[15px] ${isWithdrawn(history) ? 'text-muted line-through' : 'text-ink'}`}>
-                <span className="font-medium">{kindLabels[shown.kind]}:</span> {shown.part} — {shown.description}{' '}
+                <StatusPill tone={isWithdrawn(history) ? 'neutral' : hasOpenRisk(o, history) ? 'bad' : kindTone[shown.kind]}>
+                  {kindLabels[shown.kind]}
+                </StatusPill>{' '}
+                <span className="font-medium">{shown.part}</span> — {shown.description}{' '}
                 <span className="text-[13px] text-muted">
                   ({shown.views.map((v) => viewLabel(state.deviceType, v)).join(', ') || 'no photo'}; uncertainty {shown.uncertainty}
                   {response ? `; you: ${response}` : ''}
@@ -243,14 +315,16 @@ export function ResultsSummary() {
 
       {/* 2. Functional results */}
       <section className="space-y-4" aria-label="Functional results">
-        <Heading>Functional results (user-reported)</Heading>
+        <Heading>What you tested</Heading>
         {functional.data ? (
           <>
             <ul className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-[15px]">
               {functional.data.outcomes.map((o) => (
                 <li key={o.check_id} className="contents">
                   <span className="text-muted">{o.label}</span>
-                  <span className="text-ink">{checkStatusLabels[o.status]}</span>
+                  <span>
+                    <StatusPill tone={checkTone(o.status)}>{checkStatusLabels[o.status]}</StatusPill>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -278,81 +352,50 @@ export function ResultsSummary() {
 
       {/* 3. Prices */}
       <section className="space-y-4" aria-label="Price evidence">
-        <Heading>Local price evidence</Heading>
+        <Heading>Prices we found</Heading>
         {!prices ? (
           <p className="text-[15px] text-muted">{research.status === 'processing' ? 'Searching…' : 'Not available.'}</p>
         ) : (
           <>
-            <p className="text-[14px] text-muted">
-              {prices.country} · {prices.identity_label} · retrieved {formatDate(prices.retrieved_at)} · {prices.source}
+            <p className="flex flex-wrap gap-1.5 text-[13px]">
+              <span className="rounded-full bg-faint px-2.5 py-0.5 text-ink">{prices.identity_label}</span>
+              <span className="rounded-full bg-faint px-2.5 py-0.5 text-ink">{prices.country}</span>
+              <span className="rounded-full bg-faint px-2.5 py-0.5 text-muted">{formatDate(prices.retrieved_at)}</span>
+              {prices.source === 'simulated' && <span className="rounded-full bg-faint px-2.5 py-0.5 text-muted">simulated</span>}
             </p>
             <Issues issues={prices.issues} />
-            {prices.notes.map((n) => (
-              <p key={n} className="text-[15px] text-ink">
-                {n}
-              </p>
-            ))}
-            {prices.records.length > 0 && (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-[14px]">
-                  <thead className="text-muted">
-                    <tr>
-                      <th className="py-2 pr-3 font-normal">Type</th>
-                      <th className="py-2 pr-3 font-normal">Item</th>
-                      <th className="py-2 pr-3 font-normal">Price</th>
-                      <th className="py-2 pr-3 font-normal">Match</th>
-                      <th className="py-2 font-normal">Source</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {prices.records.map((r, i) => (
-                      <tr key={i} className="border-t border-line align-top">
-                        <td className="py-2 pr-3">{priceTypeLabels[r.price_type]}</td>
-                        <td className="py-2 pr-3">
-                          {r.item}
-                          <span className="block text-[12px] text-muted">
-                            {r.device_state.replaceAll('_', ' ')}
-                            {r.part_quality !== 'not_applicable' ? ` · ${r.part_quality} part` : ''}
-                          </span>
-                        </td>
-                        <td className="py-2 pr-3 whitespace-nowrap">
-                          {formatMoney({ min: r.amount_min, max: r.amount_max, currency: r.currency })}
-                        </td>
-                        <td className="py-2 pr-3">
-                          {r.match_level}
-                          <span className="block text-[12px] text-muted">{r.matching_conditions}</span>
-                        </td>
-                        <td className="py-2">
-                          <a href={r.source_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline">
-                            {r.simulated ? 'Simulated source' : r.source_title || 'Source'} <ExternalLink aria-hidden className="size-3" />
-                          </a>
-                          <span className="block text-[12px] text-muted">
-                            {formatDate(r.retrieved_at)}. {r.limitations}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            {prices.records.length > 0 ? (
+              <PriceCards records={prices.records} />
+            ) : (
+              <p className="text-[15px] text-muted">No local prices for this model were found.</p>
+            )}
+            {prices.notes.length > 0 && (
+              <details className="text-[14px]">
+                <summary className="min-h-9 cursor-pointer py-1 text-accent">Notes from the price search ({prices.notes.length})</summary>
+                <ul className="mt-1 space-y-1 text-muted">
+                  {prices.notes.map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
+                </ul>
+              </details>
             )}
             {prices.channels.some((c) => c.status === 'insufficient_data') && (
-              <p className="text-[14px] text-muted">
-                Insufficient data:{' '}
+              <p className="text-[13px] text-muted">
+                Not found:{' '}
                 {prices.channels.filter((c) => c.status === 'insufficient_data').map((c) => priceTypeLabels[c.price_type]).join(', ')}.
               </p>
             )}
             {prices.repair_scenarios.length > 0 && (
-              <div>
-                <p className="text-[15px] font-medium text-ink">Possible repair scenarios (not diagnoses)</p>
-                <ul className="mt-1 space-y-1 text-[14px] text-ink">
+              <details className="text-[14px]">
+                <summary className="min-h-9 cursor-pointer py-1 text-accent">Repairs we priced ({prices.repair_scenarios.length})</summary>
+                <ul className="mt-1 space-y-1 text-ink">
                   {prices.repair_scenarios.map((s) => (
                     <li key={s.id}>
-                      {s.title} <span className="text-muted">— may address: {s.needs.join('; ')}</span>
+                      {s.title} <span className="text-muted">— for: {s.needs.join('; ')} (a possibility, not a diagnosis)</span>
                     </li>
                   ))}
                 </ul>
-              </div>
+              </details>
             )}
           </>
         )}
@@ -360,7 +403,7 @@ export function ResultsSummary() {
 
       {/* 4. Services */}
       <section className="space-y-4" aria-label="Local services">
-        <Heading>Nearby services</Heading>
+        <Heading>Shops near you</Heading>
         {!services ? (
           <p className="text-[15px] text-muted">{research.status === 'processing' ? 'Searching…' : 'Not available.'}</p>
         ) : (
@@ -369,34 +412,9 @@ export function ResultsSummary() {
             {services.services.length === 0 && !services.issues.length && (
               <p className="text-[15px] text-muted">No matching services found in {services.area_label}.</p>
             )}
-            <ul className="space-y-4">
-              {services.services.map((s, i) => (
-                <li key={s.place_id ?? i} className="text-[15px]">
-                  <p className="font-medium text-ink">
-                    {s.name} <span className="text-[13px] font-normal text-muted">· {serviceCategoryLabels[s.category]}</span>
-                  </p>
-                  <p className="text-ink">{s.address}</p>
-                  <p className="text-[14px] text-muted">
-                    {[s.phone, s.distance_km != null ? `${s.distance_km} km straight-line` : null].filter(Boolean).join(' · ')}
-                  </p>
-                  <p className="text-[13px] text-muted">{s.relevance}</p>
-                  <p className="flex flex-wrap gap-x-4 text-[14px]">
-                    {s.maps_url && (
-                      <a href={s.maps_url} target="_blank" rel="noopener noreferrer" className="underline">
-                        Open in Google Maps
-                      </a>
-                    )}
-                    {s.website && (
-                      <a href={s.website} target="_blank" rel="noopener noreferrer" className="underline">
-                        Website
-                      </a>
-                    )}
-                  </p>
-                </li>
-              ))}
-            </ul>
+            {services.services.length > 0 && <ShopCards services={services.services} />}
             {services.notes.map((n) => (
-              <p key={n} className="text-[14px] text-muted">
+              <p key={n} className="text-[13px] text-muted">
                 {n}
               </p>
             ))}
@@ -408,7 +426,7 @@ export function ResultsSummary() {
 
       {/* 5. Options and rankings */}
       <section className="space-y-6" aria-label="Options and rankings">
-        <Heading>Options</Heading>
+        <Heading>All your options</Heading>
         {!recommendation ? (
           <p className="text-[15px] text-muted">{research.status === 'processing' ? 'Comparing…' : 'Not available.'}</p>
         ) : (
@@ -420,21 +438,33 @@ export function ResultsSummary() {
             </ul>
             <ul className="space-y-4">
               {recommendation.options.map((o) => (
-                <OptionCard key={o.action} option={o} />
+                <OptionCard
+                  key={o.action}
+                  option={o}
+                  badges={[
+                    ...(o.action === recommendation.financial_ranking.order[0] ? ['Best for money'] : []),
+                    ...(o.action === recommendation.resource_ranking.order[0] ? ['Longest device life'] : []),
+                  ]}
+                />
               ))}
             </ul>
             <div className="grid gap-8 sm:grid-cols-2">
-              <RankingList title="Financial value" ranking={recommendation.financial_ranking} />
-              <RankingList title="Resource use / life extension" ranking={recommendation.resource_ranking} />
+              <RankingList title="Most money" ranking={recommendation.financial_ranking} />
+              <RankingList title="Longest device life" ranking={recommendation.resource_ranking} />
             </div>
             {recommendation.rankings_differ && <p className="text-[15px] text-ink">{recommendation.rankings_differ}</p>}
             {recommendation.disposal_guidance.length > 0 && (
               <div>
-                <p className="text-[15px] font-medium text-ink">General disposal guidance</p>
-                <p className="text-[13px] text-muted">Not a recommendation; shown for when you decide a device has reached end of life.</p>
-                <ul className="mt-1 space-y-1 text-[14px] text-ink">
+                <p className="flex items-center gap-2 text-[15px] font-medium text-ink">
+                  <Recycle aria-hidden className="size-4 text-muted" />
+                  {recommendation.grade?.grade === 'D' ? 'Selling it for parts, or recycling it' : 'If you later want to get rid of it'}
+                </p>
+                <ul className="mt-2 space-y-1.5 text-[14px] text-ink">
                   {recommendation.disposal_guidance.map((g) => (
-                    <li key={g}>– {g}</li>
+                    <li key={g} className="flex gap-2">
+                      <ArrowRight aria-hidden className="mt-0.5 size-4 shrink-0 text-muted" />
+                      {g}
+                    </li>
                   ))}
                 </ul>
               </div>

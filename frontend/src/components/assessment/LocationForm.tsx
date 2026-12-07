@@ -88,7 +88,8 @@ export function LocationForm() {
             <input
               value={otherCode}
               maxLength={2}
-              onChange={(e) => setOtherCode(e.target.value)}
+              // Letters only: a country code is two letters, e.g. "FR".
+              onChange={(e) => setOtherCode(e.target.value.replace(/[^a-z]/gi, ''))}
               className="mt-1 min-h-11 w-full rounded-md border border-line px-3 text-[15px] text-ink uppercase"
             />
           </label>

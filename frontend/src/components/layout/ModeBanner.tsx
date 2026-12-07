@@ -1,14 +1,20 @@
 import { useAssessment } from '../../state/AssessmentContext'
+import { useHomeInView } from '../../hooks/useHomeInView'
 import { useBackend } from '../../state/Backend'
 
 /** Persistent mode notice at the top of the page. Always visible in demo mode. */
 export function ModeBanner() {
   const { status, health, error, isMock, retry } = useBackend()
   const { state, actions } = useAssessment()
+  const onHome = useHomeInView()
+  // Spans the full width on desktop; its text clears the sidebar only while the sidebar is shown.
+  const pos = `top-[var(--header-h)] lg:top-0 lg:-ml-[var(--sidebar-w)] lg:transition-[padding] lg:duration-300 ${
+    onHome ? 'lg:pl-4' : 'lg:pl-[calc(var(--sidebar-w)+1rem)]'
+  }`
 
   if (status === 'unreachable') {
     return (
-      <div role="alert" data-print="hide" className="sticky top-[var(--header-h)] z-20 border-b border-danger bg-white px-4 py-2 text-[14px] text-danger lg:top-0">
+      <div role="alert" data-print="hide" className={`sticky ${pos} z-20 border-b border-danger bg-white px-4 py-2 text-[14px] text-danger`}>
         {error} Start it with <code>uvicorn app.main:app --port 8000</code> in <code>backend/</code>.{' '}
         <button type="button" className="underline" onClick={retry}>
           Retry
@@ -19,7 +25,7 @@ export function ModeBanner() {
 
   if (!isMock) {
     return (
-      <div data-print="hide" className="sticky top-[var(--header-h)] z-20 border-b border-line bg-white px-4 py-2 text-[13px] text-muted lg:top-0">
+      <div data-print="hide" className={`sticky ${pos} z-20 border-b border-line bg-white px-4 py-2 text-[13px] text-muted`}>
         Live mode — results come from {health?.openai.model ?? 'the configured AI model'} and Google Places. Provider
         calls are billed.
       </div>
@@ -28,7 +34,7 @@ export function ModeBanner() {
 
   const scenarios = health?.mock_scenarios ?? {}
   return (
-    <div className="sticky top-[var(--header-h)] z-20 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-ink bg-ink px-4 py-2 text-[14px] text-white lg:top-0">
+    <div className={`sticky ${pos} z-20 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-ink bg-ink px-4 py-2 text-[14px] text-white`}>
       <strong className="font-medium">Demo mode — simulated results</strong>
       <span className="hidden text-neutral-300 sm:inline">No paid API calls. Findings, prices and shops are fictional.</span>
       {Object.keys(scenarios).length > 0 && (

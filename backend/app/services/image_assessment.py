@@ -7,7 +7,8 @@ re-encoded as JPEG and downscaled, which also strips EXIF metadata such as GPS.
 import io
 from dataclasses import dataclass
 
-from PIL import Image, ImageFilter, ImageOps, ImageStat, UnidentifiedImageError
+import pillow_heif
+from PIL import Image, ImageOps, ImageStat, UnidentifiedImageError
 
 from ..config import Settings
 from ..providers import mock_provider, openai_provider
@@ -17,15 +18,36 @@ from ..schemas.physical import (
     FollowUpResult,
     ImageQualityIssue,
     Observation,
+    PhotoQuality,
     PhysicalAssessment,
 )
+from . import photo_quality
 
-ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
+# HEIC/HEIF (the iPhone default) is decoded with pillow-heif and, like every format,
+# re-encoded to JPEG before it reaches a provider, because the AI provider does not accept HEIC.
+pillow_heif.register_heif_opener()
+# MPO is a JPEG with extra embedded pictures, produced by many phones and cameras.
+ALLOWED_FORMATS = {"JPEG", "MPO", "PNG", "WEBP", "HEIF"}
 TOO_DARK_MEAN = 25
 TOO_BRIGHT_MEAN = 240
-BLUR_EDGE_STDDEV = 6.0  # heuristic; only produces a warning
 
 Image.MAX_IMAGE_PIXELS = 60_000_000  # refuse decompression bombs
+
+
+def to_rgb(image: Image.Image) -> Image.Image:
+    """Normalizes any supported mode to 8-bit RGB: 16-bit grayscale is scaled down, and
+    transparency is placed on white (not black) so it does not look dark or damaged."""
+    if image.mode in ("I;16", "I;16B", "I;16L", "I"):
+        image = image.convert("I")
+        # Scale true 16-bit data down; files that only use the 8-bit range are kept as they are.
+        scale = 1 / 256 if image.getextrema()[1] > 255 else 1
+        image = image.point(lambda v: v * scale).convert("L")
+    if image.mode in ("RGBA", "LA", "PA") or (image.mode == "P" and "transparency" in image.info):
+        rgba = image.convert("RGBA")
+        background = Image.new("RGB", rgba.size, (255, 255, 255))
+        background.paste(rgba, mask=rgba.getchannel("A"))
+        return background
+    return image.convert("RGB")
 
 
 @dataclass
@@ -39,9 +61,12 @@ class UploadedImage:
 class PreparedImage:
     view: str
     data: bytes  # re-encoded JPEG
+    quality: PhotoQuality | None = None
 
 
-def check_image(img: UploadedImage, settings: Settings) -> tuple[PreparedImage | None, list[ImageQualityIssue]]:
+def check_image(
+    img: UploadedImage, settings: Settings, device_type: str | None = None
+) -> tuple[PreparedImage | None, list[ImageQualityIssue]]:
     def issue(problem: str, blocking: bool = True) -> ImageQualityIssue:
         return ImageQualityIssue(view=img.view, filename=img.filename, problem=problem, blocking=blocking)
 
@@ -53,11 +78,11 @@ def check_image(img: UploadedImage, settings: Settings) -> tuple[PreparedImage |
         fmt = image.format
         image.load()
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
-        return None, [issue("The file could not be read as an image. Upload a JPG, PNG or WebP photo.")]
+        return None, [issue("The file could not be read as an image. Upload a JPG, PNG, WebP or HEIC photo.")]
     if fmt not in ALLOWED_FORMATS:
-        return None, [issue(f"{fmt or 'This'} format is not supported. Use JPG, PNG or WebP.")]
+        return None, [issue(f"{fmt or 'This'} format is not supported. Use JPG, PNG, WebP or HEIC.")]
 
-    image = ImageOps.exif_transpose(image)
+    image = to_rgb(ImageOps.exif_transpose(image))
     width, height = image.size
     if min(width, height) < settings.min_image_side_px:
         return None, [
@@ -75,16 +100,35 @@ def check_image(img: UploadedImage, settings: Settings) -> tuple[PreparedImage |
     if brightness > TOO_BRIGHT_MEAN:
         return None, [issue("The photo is overexposed or washed out. Retake it without direct glare.")]
 
-    issues = []
-    edges = ImageStat.Stat(gray.filter(ImageFilter.FIND_EDGES)).stddev[0]
-    if edges < BLUR_EDGE_STDDEV:
-        issues.append(issue("The photo may be blurry. If details are hard to see, retake it.", blocking=False))
+    # Sharpness model and device detector (local, free). "retake" blocks; "warn" lets the user continue.
+    quality = photo_quality.assess(image, img.view, device_type, settings.photo_quality_models)
+    if quality.verdict == "retake":
+        return None, [issue(" ".join(r for r in quality.reasons))]
+    issues = [issue(r, blocking=False) for r in quality.reasons]
 
-    rgb = image.convert("RGB")
+    rgb = image
     rgb.thumbnail((settings.api_image_max_side_px, settings.api_image_max_side_px))
     out = io.BytesIO()
     rgb.save(out, format="JPEG", quality=85)
-    return PreparedImage(view=img.view, data=out.getvalue()), issues
+    return PreparedImage(view=img.view, data=out.getvalue(), quality=quality), issues
+
+
+PREVIEW_MAX_SIDE_PX = 800
+
+
+def make_preview(data: bytes) -> bytes | None:
+    """Small JPEG preview for formats the browser cannot display (HEIC). Nothing is stored or sent on."""
+    try:
+        image = Image.open(io.BytesIO(data))
+        if image.format not in ALLOWED_FORMATS:
+            return None
+        image = to_rgb(ImageOps.exif_transpose(image))
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+        return None
+    image.thumbnail((PREVIEW_MAX_SIDE_PX, PREVIEW_MAX_SIDE_PX))
+    out = io.BytesIO()
+    image.save(out, format="JPEG", quality=80)
+    return out.getvalue()
 
 
 def check_slots(device_type: str, images: list[UploadedImage], max_images: int) -> list[str]:
@@ -112,7 +156,7 @@ def prepare_images(
     slot_problems = check_slots(device_type, images, settings.max_images_per_request)
     prepared, issues = [], []
     for img in images:
-        ready, img_issues = check_image(img, settings)
+        ready, img_issues = check_image(img, settings, device_type)
         issues.extend(img_issues)
         if ready:
             prepared.append(ready)
@@ -126,8 +170,9 @@ def assess_physical(
     if settings.is_mock:
         return mock_provider.assess_physical(device_type, views, mock_provider.resolve_scenario(scenario))
     provider = openai_provider.create()
+    notes = {i.view: " ".join(i.quality.reasons) for i in images if i.quality and i.quality.verdict == "warn"}
     observations, unassessable, identity, summary = provider.assess_physical(
-        assessment_id, device_type, [(i.view, i.data) for i in images]
+        assessment_id, device_type, [(i.view, i.data) for i in images], notes
     )
     return PhysicalAssessment(
         source="live",

@@ -57,7 +57,7 @@ export function JourneySection({
       <div className="mx-auto grid max-w-[1120px] grid-cols-1 gap-x-16 gap-y-12 lg:grid-cols-12">
         <motion.div
           data-print="static"
-          className={`min-w-0 ${config.mediaWide ? 'lg:col-span-6' : 'lg:col-span-7'} ${mediaLeft ? 'lg:order-2' : ''}`}
+          className={`min-w-0 ${config.fullWidth ? 'lg:col-span-12' : config.mediaWide ? 'lg:col-span-6' : 'lg:col-span-7'} ${mediaLeft ? 'lg:order-2' : ''}`}
           variants={container}
           initial={reduced || !reveal ? false : 'hidden'}
           whileInView="shown"

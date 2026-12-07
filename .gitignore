@@ -24,3 +24,13 @@ frontend/dist/
 
 #dataset
 dataset/
+# ML: training environment, generated data and weights. The small blur.onnx is committed;
+# the 178 MB detector is regenerated with ml/export_onnx.py detector.
+ml/.venv/
+ml/data/
+ml/out/*.pt
+ml/test_photos/
+backend/models/device_detector.onnx
+
+# Local text model for the check chat (~135 MB); download with ml/get_text_model.sh
+backend/models/text/

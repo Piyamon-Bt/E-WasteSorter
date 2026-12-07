@@ -1,0 +1,68 @@
+{
+ "note": "Developer-written sentences; sanity check only.",
+ "results": [
+  {
+   "min_margin": 0.0,
+   "n": 60,
+   "correct": 50,
+   "unclear_asked_user": 0,
+   "wrong": 10,
+   "wrong_by_one_level": 4,
+   "accuracy_when_answered": 0.833
+  },
+  {
+   "min_margin": 0.005,
+   "n": 60,
+   "correct": 48,
+   "unclear_asked_user": 4,
+   "wrong": 8,
+   "wrong_by_one_level": 2,
+   "accuracy_when_answered": 0.857
+  },
+  {
+   "min_margin": 0.01,
+   "n": 60,
+   "correct": 46,
+   "unclear_asked_user": 10,
+   "wrong": 4,
+   "wrong_by_one_level": 1,
+   "accuracy_when_answered": 0.92
+  },
+  {
+   "min_margin": 0.012,
+   "n": 60,
+   "correct": 44,
+   "unclear_asked_user": 14,
+   "wrong": 2,
+   "wrong_by_one_level": 1,
+   "accuracy_when_answered": 0.957
+  },
+  {
+   "min_margin": 0.015,
+   "n": 60,
+   "correct": 39,
+   "unclear_asked_user": 20,
+   "wrong": 1,
+   "wrong_by_one_level": 0,
+   "accuracy_when_answered": 0.975
+  },
+  {
+   "min_margin": 0.02,
+   "n": 60,
+   "correct": 33,
+   "unclear_asked_user": 27,
+   "wrong": 0,
+   "wrong_by_one_level": 0,
+   "accuracy_when_answered": 1.0
+  },
+  {
+   "min_margin": 0.03,
+   "n": 60,
+   "correct": 29,
+   "unclear_asked_user": 31,
+   "wrong": 0,
+   "wrong_by_one_level": 0,
+   "accuracy_when_answered": 1.0
+  }
+ ]
+}
