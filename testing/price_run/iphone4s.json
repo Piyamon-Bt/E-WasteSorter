@@ -1,0 +1,554 @@
+{
+ "id": "iphone4s",
+ "folder": "iphone4s",
+ "photos": [
+  "IMG_2785.JPG",
+  "IMG_2786.JPG",
+  "IMG_2789.JPG",
+  "IMG_2792.JPG",
+  "IMG_2793.jpg",
+  "IMG_2795.JPG"
+ ],
+ "brand": "Apple",
+ "model": "iPhone 4S",
+ "function_state": "all",
+ "assessment_id": "pricetest-iphone4s-7df7d3",
+ "physical": {
+  "source": "live",
+  "model": "gpt-6.1-terra",
+  "device_type": "mobile",
+  "observations": [
+   {
+    "id": "obs-1",
+    "kind": "cosmetic_wear",
+    "part": "Front glass",
+    "description": "A few faint surface marks are visible on the front glass.",
+    "views": [
+     "front",
+     "bottom"
+    ],
+    "visible_evidence": "Fine short marks and specks appear on the dark front surface, including near the home button.",
+    "uncertainty": "medium",
+    "uncertainty_reason": "Reflections, dust, the small front view and the oblique bottom view make some marks difficult to distinguish from debris. Visibility with the screen on cannot be assessed.",
+    "risk_type": null,
+    "part_category": "screen",
+    "severity": 1,
+    "severity_reason": "Closest to the light scratches anchor: a few faint, short surface marks are visible; their visibility with the screen on is unknown."
+   },
+   {
+    "id": "obs-2",
+    "kind": "cosmetic_wear",
+    "part": "Back panel",
+    "description": "Light scattered scuffs and fine marks are visible on the back.",
+    "views": [
+     "back"
+    ],
+    "visible_evidence": "Small pale marks are scattered across the black panel, particularly toward the lower right.",
+    "uncertainty": "medium",
+    "uncertainty_reason": "Some specks may be dust or residue rather than scratches.",
+    "risk_type": null,
+    "part_category": "back",
+    "severity": 1,
+    "severity_reason": "Matches the light scuffs or fine scratches anchor: scattered small marks are visible without a clear panel-spanning crack."
+   },
+   {
+    "id": "obs-3",
+    "kind": "cosmetic_wear",
+    "part": "Metal frame and edges",
+    "description": "Scuffing and surface wear are visible on several edges.",
+    "views": [
+     "left",
+     "right",
+     "top",
+     "bottom"
+    ],
+    "visible_evidence": "The metal around the headphone-jack edge and bottom connector has patchy marks; smaller marks also appear along the side rails.",
+    "uncertainty": "medium",
+    "uncertainty_reason": "Some patches may be residue, and blur and reflections limit assessment of their depth.",
+    "risk_type": null,
+    "part_category": "frame",
+    "severity": 1,
+    "severity_reason": "Matches the small scuffs or paint wear on edges anchor: several surface marks are visible, with no definite corner dent or chip."
+   },
+   {
+    "id": "obs-4",
+    "kind": "cosmetic_wear",
+    "part": "Bottom connector area",
+    "description": "There appears to be light debris around or inside the bottom connector.",
+    "views": [
+     "bottom"
+    ],
+    "visible_evidence": "Dark fibrous-looking material is visible along the lower interior of the wide connector opening.",
+    "uncertainty": "medium",
+    "uncertainty_reason": "The connector interior is dark and partly blurred, so the amount and nature of the material are uncertain.",
+    "risk_type": null,
+    "part_category": "ports_buttons",
+    "severity": 1,
+    "severity_reason": "Matches the light wear or dirt around a port anchor: a small amount of apparent debris is visible, but the opening is not clearly blocked."
+   },
+   {
+    "id": "obs-5",
+    "kind": "unassessable",
+    "part": "Fine screen condition and connector interior",
+    "description": "The photos do not fully resolve fine screen damage or the deeper interior of the bottom connector.",
+    "views": [
+     "front",
+     "bottom"
+    ],
+    "visible_evidence": "The front view has strong reflections and the connector interior is dark in the bottom view.",
+    "uncertainty": "high",
+    "uncertainty_reason": "Glare, scale and partial blur obscure fine details.",
+    "risk_type": null,
+    "part_category": "other",
+    "severity": null,
+    "severity_reason": "Not rated: these areas cannot be judged fully from the available views."
+   }
+  ],
+  "unassessable_areas": [
+   "Fine screen marks obscured by reflections",
+   "Deep interior of the bottom connector",
+   "Screen image condition while powered on"
+  ],
+  "identity": {
+   "evidence_strength": "strong",
+   "candidates": [
+    {
+     "brand": "Apple",
+     "model": "iPhone 4s",
+     "evidence": "The back shows the Apple logo, iPhone name and model number A1387, which corresponds to iPhone 4s."
+    }
+   ],
+   "visible_specs": [
+    "Model A1387"
+   ],
+   "notes": "Identification is based on the visible rear marking."
+  },
+  "summary": "The phone has light apparent wear on the front glass, back and frame, plus some apparent debris in the bottom connector. Reflections and blur limit inspection of fine details.",
+  "view_check": "slot_assignment_only"
+ },
+ "functional": {
+  "outcomes": [
+   {
+    "check_id": "power_on",
+    "label": "Power on",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "account_lock",
+    "label": "Account sign-out",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "charging",
+    "label": "Charging",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "battery",
+    "label": "Battery",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "display",
+    "label": "Display",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "touch",
+    "label": "Touch",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "sound",
+    "label": "Sound",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "microphone_camera",
+    "label": "Microphone and cameras",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "ports",
+    "label": "Ports and connections",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   }
+  ],
+  "clarifications": [],
+  "conditional_findings": [],
+  "complete": true,
+  "blocked_by_safety": false,
+  "disclaimer": "Function results are user-reported, not remotely verified hardware measurements."
+ },
+ "grade": {
+  "grade": {
+   "grade": "A",
+   "meaning": "Every issue is at level 1 or below.",
+   "reasons": [
+    "Every recorded issue is at level 1 or below."
+   ],
+   "provisional": false,
+   "provisional_reasons": []
+  },
+  "issues": [
+   {
+    "id": "obs-1",
+    "label": "Front glass",
+    "level": 1,
+    "detail": "Light scratches visible only at an angle; nothing in the viewing area when the screen is on."
+   },
+   {
+    "id": "obs-2",
+    "label": "Back panel",
+    "level": 1,
+    "detail": "Light scuffs or fine scratches."
+   },
+   {
+    "id": "obs-3",
+    "label": "Metal frame and edges",
+    "level": 1,
+    "detail": "Small scuffs or paint wear on edges."
+   },
+   {
+    "id": "obs-4",
+    "label": "Bottom connector area",
+    "level": 1,
+    "detail": "Light wear or dirt around a port or button."
+   }
+  ]
+ },
+ "price_request": {
+  "device_type": "mobile",
+  "identity": {
+   "status": "confirmed",
+   "brand": "Apple",
+   "model": "iPhone 4S"
+  },
+  "country": "TH",
+  "area": null,
+  "condition_summary": [
+   "cosmetic_wear: Front glass",
+   "cosmetic_wear: Back panel",
+   "cosmetic_wear: Metal frame and edges",
+   "cosmetic_wear: Bottom connector area"
+  ],
+  "damaged_parts": [],
+  "failed_checks": [],
+  "accessory_ruled_out": false,
+  "grade": "A",
+  "issues": [
+   {
+    "id": "obs-1",
+    "label": "Front glass",
+    "level": 1,
+    "detail": "Light scratches visible only at an angle; nothing in the viewing area when the screen is on."
+   },
+   {
+    "id": "obs-2",
+    "label": "Back panel",
+    "level": 1,
+    "detail": "Light scuffs or fine scratches."
+   },
+   {
+    "id": "obs-3",
+    "label": "Metal frame and edges",
+    "level": 1,
+    "detail": "Small scuffs or paint wear on edges."
+   },
+   {
+    "id": "obs-4",
+    "label": "Bottom connector area",
+    "level": 1,
+    "detail": "Light wear or dirt around a port or button."
+   }
+  ],
+  "measurements": {}
+ },
+ "prices": {
+  "source": "live",
+  "model": "gpt-6.1-terra",
+  "country": "TH",
+  "identity_label": "Apple iPhone 4S",
+  "status": "insufficient_data",
+  "retrieved_at": "2026-12-07T16:44:01.082753Z",
+  "records": [],
+  "channels": [
+   {
+    "price_type": "asking_price",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "completed_sale",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "buyback_offer",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "part_price",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "repair_labor",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "repair_quote",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "deduction",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   }
+  ],
+  "repair_scenarios": [],
+  "issues": [],
+  "dropped_records": 0,
+  "notes": [
+   "No currently active Thai iPhone 4S listing or published buyback offer could be verified.",
+   "A Thai marketplace listing dated 2016-06-17 was retrieved, but its present availability could not be confirmed:",
+   "A refurbished-device price found on ThaiPick was dated 2022-09-30, so it was not treated as a current asking price:",
+   "No published deductions for obs-1, obs-2, obs-3 or obs-4 were found.",
+   "The device’s storage was not provided, and its identity was user-confirmed but not independently verified.",
+   "No local price evidence found. Prices from other countries are not substituted."
+  ]
+ },
+ "recommendation": {
+  "options": [
+   {
+    "action": "reuse",
+    "title": "Keep using it",
+    "summary": "Keep using the device as it is.",
+    "prerequisites": [],
+    "tradeoffs": [
+     "No cash income; avoids buying a replacement."
+    ],
+    "uncertainty": [],
+    "sale_channels": [],
+    "sale_basis": null,
+    "gross_sale": null,
+    "repair_cost": null,
+    "repair_cost_complete": true,
+    "net_proceeds": null,
+    "avoided_cost": null,
+    "financial_status": "insufficient",
+    "financial_note": "Reuse earns no sale proceeds. The value shown is the avoided cost of buying a similar used device, based on asking prices, not income."
+   },
+   {
+    "action": "resell_as_is",
+    "title": "Sell it as it is",
+    "summary": "Sell the device in its current condition with an honest description.",
+    "prerequisites": [
+     "Back up, sign out of iCloud / Google / Samsung (turn off Find My), then factory reset and remove SIM and memory cards. A device still locked to an account sells only for parts."
+    ],
+    "tradeoffs": [
+     "Buyer takes on any repair."
+    ],
+    "uncertainty": [],
+    "sale_channels": [],
+    "sale_basis": null,
+    "gross_sale": null,
+    "repair_cost": null,
+    "repair_cost_complete": true,
+    "net_proceeds": null,
+    "avoided_cost": null,
+    "financial_status": "insufficient",
+    "financial_note": "No local sale evidence for this condition."
+   }
+  ],
+  "financial_ranking": {
+   "basis": "financial_value",
+   "order": [],
+   "conditional": [],
+   "unranked": [
+    "resell_as_is"
+   ],
+   "explanation": [
+    "Ordered by the midpoint of each net-proceeds range in local currency. Ranges are estimates, not quotes.",
+    "No single sale channel covers all sale options, so they could not be compared on one basis.",
+    "Not ranked (insufficient price data): Sell it as it is.",
+    "Keep using it is not ranked here because it earns no cash. Its value is the avoided cost of buying a similar used device (insufficient data), which only applies if you would otherwise buy one."
+   ],
+   "complete": false
+  },
+  "resource_ranking": {
+   "basis": "resource_use",
+   "order": [
+    "reuse",
+    "resell_as_is"
+   ],
+   "conditional": [],
+   "unranked": [],
+   "explanation": [
+    "Ordered by life extension: keeping a device in use comes before repair, resale and then recycling.",
+    "This is a qualitative order. No environmental savings are quantified."
+   ],
+   "complete": true
+  },
+  "safety_constrained": false,
+  "conditional_findings": [
+   "Only cosmetic wear was recorded. Cosmetic wear alone does not call for repair.",
+   "Prices assume the model you selected. It was not verified from the photos."
+  ],
+  "rankings_differ": null,
+  "disclaimers": [
+   "Value ranges are estimates from listed evidence, not guaranteed sale prices or repair quotations.",
+   "Function results are user-reported, not remotely verified.",
+   "Physical findings come from external photos only."
+  ],
+  "disposal_guidance": [
+   "If you later decide the device has reached end of life, use a certified e-waste collection point or a manufacturer or retailer take-back programme. Do not put it in household waste.",
+   "Back up and erase your data, sign out of accounts and remove SIM or memory cards first where possible."
+  ],
+  "grade": {
+   "grade": "A",
+   "meaning": "Every issue is at level 1 or below.",
+   "reasons": [
+    "Every recorded issue is at level 1 or below."
+   ],
+   "provisional": false,
+   "provisional_reasons": []
+  },
+  "repair_advice": [
+   {
+    "issue_id": "obs-1",
+    "target": "Front glass",
+    "kind": "physical",
+    "level": 1,
+    "level_text": "Level 1 (Minor): Light scratches visible only at an angle; nothing in the viewing area when the screen is on.",
+    "priority": 3,
+    "advice": "not_needed",
+    "reason": "Minor (level 1): it does not change the grade, so repairing it rarely pays off.",
+    "repair_cost": null,
+    "repair_options": [],
+    "grade_now": "A",
+    "grade_after": "A",
+    "value_now": null,
+    "value_after": null,
+    "value_gain": null
+   },
+   {
+    "issue_id": "obs-2",
+    "target": "Back panel",
+    "kind": "physical",
+    "level": 1,
+    "level_text": "Level 1 (Minor): Light scuffs or fine scratches.",
+    "priority": 3,
+    "advice": "not_needed",
+    "reason": "Minor (level 1): it does not change the grade, so repairing it rarely pays off.",
+    "repair_cost": null,
+    "repair_options": [],
+    "grade_now": "A",
+    "grade_after": "A",
+    "value_now": null,
+    "value_after": null,
+    "value_gain": null
+   },
+   {
+    "issue_id": "obs-3",
+    "target": "Metal frame and edges",
+    "kind": "physical",
+    "level": 1,
+    "level_text": "Level 1 (Minor): Small scuffs or paint wear on edges.",
+    "priority": 3,
+    "advice": "not_needed",
+    "reason": "Minor (level 1): it does not change the grade, so repairing it rarely pays off.",
+    "repair_cost": null,
+    "repair_options": [],
+    "grade_now": "A",
+    "grade_after": "A",
+    "value_now": null,
+    "value_after": null,
+    "value_gain": null
+   },
+   {
+    "issue_id": "obs-4",
+    "target": "Bottom connector area",
+    "kind": "physical",
+    "level": 1,
+    "level_text": "Level 1 (Minor): Light wear or dirt around a port or button.",
+    "priority": 3,
+    "advice": "not_needed",
+    "reason": "Minor (level 1): it does not change the grade, so repairing it rarely pays off.",
+    "repair_cost": null,
+    "repair_options": [],
+    "grade_now": "A",
+    "grade_after": "A",
+    "value_now": null,
+    "value_after": null,
+    "value_gain": null
+   }
+  ]
+ }
+}

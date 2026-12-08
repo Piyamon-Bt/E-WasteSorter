@@ -1,0 +1,852 @@
+{
+ "id": "fold5",
+ "folder": "Samsung fold",
+ "photos": [
+  "IMG_2815.JPG",
+  "IMG_2816.jpg",
+  "IMG_2817.JPG",
+  "IMG_2818.JPG",
+  "IMG_2820.JPG",
+  "IMG_2821.JPG"
+ ],
+ "brand": "Samsung",
+ "model": "Galaxy Z Fold5",
+ "function_state": "all",
+ "assessment_id": "pricetest-fold5-0212f5",
+ "physical": {
+  "source": "live",
+  "model": "gpt-6.1-terra",
+  "device_type": "mobile",
+  "observations": [
+   {
+    "id": "obs-1",
+    "kind": "physical_damage",
+    "part": "Outer screen or screen protector near the camera cutout",
+    "description": "An irregular cracked or chipped-looking area is visible at the upper edge beside the camera cutout.",
+    "views": [
+     "front"
+    ],
+    "visible_evidence": "Several short, bright irregular lines surround the top-right side of the cutout.",
+    "uncertainty": "high",
+    "uncertainty_reason": "Glare and the apparent protector edge make it unclear whether this is a crack, protector damage, or surface residue, and whether the underlying glass is affected.",
+    "risk_type": null,
+    "part_category": "screen",
+    "severity": null,
+    "severity_reason": "The extent and material affected cannot be judged well enough to match a screen severity anchor."
+   },
+   {
+    "id": "obs-2",
+    "kind": "cosmetic_wear",
+    "part": "Outer screen surface",
+    "description": "A faint diagonal line resembling a scratch is visible on the right half of the screen.",
+    "views": [
+     "front"
+    ],
+    "visible_evidence": "One thin diagonal mark runs through part of the middle-right viewing area.",
+    "uncertainty": "high",
+    "uncertainty_reason": "Reflections and smudges obscure the surface; the mark could be on a protector or be a reflection. Its depth and visibility with the screen on cannot be judged.",
+    "risk_type": null,
+    "part_category": "screen",
+    "severity": null,
+    "severity_reason": "The photo does not establish the scratch depth or whether it matches the light-scratch or deep-scratch anchor."
+   },
+   {
+    "id": "obs-3",
+    "kind": "cosmetic_wear",
+    "part": "Top edge and side frame",
+    "description": "The frame shows localized scuffing and surface wear.",
+    "views": [
+     "top",
+     "right"
+    ],
+    "visible_evidence": "A dark irregular rubbed-looking patch appears on one half of the top edge, with smaller marks on the side edge.",
+    "uncertainty": "medium",
+    "uncertainty_reason": "Some marks could be residue or wear on a surface film; the top photo is partly blurry.",
+    "risk_type": null,
+    "part_category": "frame",
+    "severity": 1,
+    "severity_reason": "Matches small scuffs or paint wear on edges: one localized top-edge patch and smaller side marks, without a clearly visible corner dent."
+   },
+   {
+    "id": "obs-4",
+    "kind": "cosmetic_wear",
+    "part": "Hinge cover",
+    "description": "Fine surface marks are visible on the hinge cover.",
+    "views": [
+     "left"
+    ],
+    "visible_evidence": "A scattering of fine short marks is visible along the upper portion of the branded hinge cover.",
+    "uncertainty": "medium",
+    "uncertainty_reason": "Reflections and dust may account for some of the fine marks.",
+    "risk_type": null,
+    "part_category": "hinge",
+    "severity": 1,
+    "severity_reason": "Matches light wear on the hinge cover: fine superficial-looking marks on its upper section."
+   },
+   {
+    "id": "obs-5",
+    "kind": "unassessable",
+    "part": "Inner folding display",
+    "description": "The inner display and its surface cannot be assessed.",
+    "views": [
+     "front",
+     "right"
+    ],
+    "visible_evidence": "The phone is shown folded closed; the inner display is not visible.",
+    "uncertainty": "high",
+    "uncertainty_reason": "The inner surface is concealed in all supplied views.",
+    "risk_type": null,
+    "part_category": "screen",
+    "severity": null,
+    "severity_reason": "An unseen surface cannot be rated."
+   },
+   {
+    "id": "obs-6",
+    "kind": "unassessable",
+    "part": "Charging port interior",
+    "description": "The inside of the charging port cannot be inspected in detail.",
+    "views": [
+     "bottom"
+    ],
+    "visible_evidence": "The port opening is visible, but its interior is dark and the photo is partly blurry.",
+    "uncertainty": "high",
+    "uncertainty_reason": "Contacts and fine internal damage are not resolved.",
+    "risk_type": null,
+    "part_category": "ports_buttons",
+    "severity": null,
+    "severity_reason": "The port interior is insufficiently visible to rate."
+   }
+  ],
+  "unassessable_areas": [
+   "Inner folding display",
+   "Charging port interior",
+   "Fine detail of the outer screen beneath the apparent protector"
+  ],
+  "identity": {
+   "evidence_strength": "weak",
+   "candidates": [
+    {
+     "brand": "Samsung",
+     "model": "Galaxy Z Fold5",
+     "evidence": "Samsung branding is visible on the hinge; the folding body and rear camera arrangement are broadly consistent with this model."
+    },
+    {
+     "brand": "Samsung",
+     "model": "Galaxy Z Fold4",
+     "evidence": "Samsung branding and the folding body with three rear cameras are also broadly consistent with this model."
+    }
+   ],
+   "visible_specs": [
+    "Samsung branding on hinge",
+    "Book-style folding body",
+    "Three rear cameras"
+   ],
+   "notes": "The brand is visible, but no model name or model number is legible. The model candidates are tentative."
+  },
+  "summary": "Visible wear includes frame and hinge scuffs, a possible outer-screen scratch, and an uncertain damaged-looking area near the outer-screen cutout that may be confined to a protector. The inner display is not shown.",
+  "view_check": "slot_assignment_only"
+ },
+ "functional": {
+  "outcomes": [
+   {
+    "check_id": "power_on",
+    "label": "Power on",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "account_lock",
+    "label": "Account sign-out",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "charging",
+    "label": "Charging",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "battery",
+    "label": "Battery",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "display",
+    "label": "Display",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "touch",
+    "label": "Touch",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "sound",
+    "label": "Sound",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "microphone_camera",
+    "label": "Microphone and cameras",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "ports",
+    "label": "Ports and connections",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   }
+  ],
+  "clarifications": [],
+  "conditional_findings": [
+   "Outer screen or screen protector near the camera cutout: visible damage is recorded and the display/touch were reported working. Both are true."
+  ],
+  "complete": true,
+  "blocked_by_safety": false,
+  "disclaimer": "Function results are user-reported, not remotely verified hardware measurements."
+ },
+ "grade": {
+  "grade": {
+   "grade": "A",
+   "meaning": "Every issue is at level 1 or below.",
+   "reasons": [
+    "Every recorded issue is at level 1 or below."
+   ],
+   "provisional": true,
+   "provisional_reasons": [
+    "Outer screen or screen protector near the camera cutout could not be rated from the photos.",
+    "Outer screen surface could not be rated from the photos."
+   ]
+  },
+  "issues": [
+   {
+    "id": "obs-1",
+    "label": "Outer screen or screen protector near the camera cutout",
+    "level": 2,
+    "detail": "Not rated."
+   },
+   {
+    "id": "obs-2",
+    "label": "Outer screen surface",
+    "level": 2,
+    "detail": "Not rated."
+   },
+   {
+    "id": "obs-3",
+    "label": "Top edge and side frame",
+    "level": 1,
+    "detail": "Small scuffs or paint wear on edges."
+   },
+   {
+    "id": "obs-4",
+    "label": "Hinge cover",
+    "level": 1,
+    "detail": "Light wear on the hinge cover."
+   }
+  ]
+ },
+ "price_request": {
+  "device_type": "mobile",
+  "identity": {
+   "status": "confirmed",
+   "brand": "Samsung",
+   "model": "Galaxy Z Fold5"
+  },
+  "country": "TH",
+  "area": null,
+  "condition_summary": [
+   "physical_damage: Outer screen or screen protector near the camera cutout",
+   "cosmetic_wear: Outer screen surface",
+   "cosmetic_wear: Top edge and side frame",
+   "cosmetic_wear: Hinge cover"
+  ],
+  "damaged_parts": [
+   "Outer screen or screen protector near the camera cutout"
+  ],
+  "failed_checks": [],
+  "accessory_ruled_out": false,
+  "grade": "A",
+  "issues": [
+   {
+    "id": "obs-1",
+    "label": "Outer screen or screen protector near the camera cutout",
+    "level": 2,
+    "detail": "Not rated."
+   },
+   {
+    "id": "obs-2",
+    "label": "Outer screen surface",
+    "level": 2,
+    "detail": "Not rated."
+   },
+   {
+    "id": "obs-3",
+    "label": "Top edge and side frame",
+    "level": 1,
+    "detail": "Small scuffs or paint wear on edges."
+   },
+   {
+    "id": "obs-4",
+    "label": "Hinge cover",
+    "level": 1,
+    "detail": "Light wear on the hinge cover."
+   }
+  ],
+  "measurements": {}
+ },
+ "prices": {
+  "source": "live",
+  "model": "gpt-6.1-terra",
+  "country": "TH",
+  "identity_label": "Samsung Galaxy Z Fold5",
+  "status": "complete",
+  "retrieved_at": "2026-12-07T16:45:22.663106Z",
+  "records": [
+   {
+    "price_type": "asking_price",
+    "item": "Samsung Galaxy Z Fold5 256GB",
+    "amount_min": 11500.0,
+    "amount_max": 11500.0,
+    "currency": "THB",
+    "market": "TH",
+    "device_state": "working",
+    "part_quality": "not_applicable",
+    "scenario_id": null,
+    "source_url": "https://www.ennxo.com/mobile-device/mobile/samsung/galaxy-z-fold-5",
+    "source_title": "ซื้อ ขาย Samsung Galaxy Z Fold 5 ออนไลน์ ราคาพิเศษ | ENNXO",
+    "retrieved_at": "2026-12-07T16:45:22.662328Z",
+    "match_level": "exact",
+    "matching_conditions": "Black 256GB device; seller describes original screen without spots or lines and good operation.",
+    "limitations": "Asking price, not a completed sale. RAM and detailed cosmetic condition are not stated in the listing summary; the user's storage is unknown.",
+    "simulated": false,
+    "condition_grade": "unspecified",
+    "applies_to": null
+   },
+   {
+    "price_type": "buyback_offer",
+    "item": "Samsung Galaxy Z Fold5 12GB RAM / 256GB",
+    "amount_min": 9000.0,
+    "amount_max": 9000.0,
+    "currency": "THB",
+    "market": "TH",
+    "device_state": "working",
+    "part_quality": "not_applicable",
+    "scenario_id": null,
+    "source_url": "https://atmobile.app/price/galaxy-z-fold-5-xqhqj",
+    "source_title": "ราคารับซื้อ Samsung Galaxy Z Fold 5 มือสอง | AT MOBILE",
+    "retrieved_at": "2026-12-07T16:45:22.662328Z",
+    "match_level": "exact",
+    "matching_conditions": "Maximum offer for a device in complete condition with all accessories.",
+    "limitations": "Maximum, not a guaranteed offer; final price depends on inspection. User's storage and RAM are unknown.",
+    "simulated": false,
+    "condition_grade": "A",
+    "applies_to": null
+   },
+   {
+    "price_type": "buyback_offer",
+    "item": "Samsung Galaxy Z Fold5 12GB RAM / 512GB",
+    "amount_min": 10000.0,
+    "amount_max": 10000.0,
+    "currency": "THB",
+    "market": "TH",
+    "device_state": "working",
+    "part_quality": "not_applicable",
+    "scenario_id": null,
+    "source_url": "https://atmobile.app/price/galaxy-z-fold-5-xqhqj",
+    "source_title": "ราคารับซื้อ Samsung Galaxy Z Fold 5 มือสอง | AT MOBILE",
+    "retrieved_at": "2026-12-07T16:45:22.662328Z",
+    "match_level": "exact",
+    "matching_conditions": "Maximum offer for a device in complete condition with all accessories.",
+    "limitations": "Maximum, not a guaranteed offer; final price depends on inspection. User's storage and RAM are unknown.",
+    "simulated": false,
+    "condition_grade": "A",
+    "applies_to": null
+   },
+   {
+    "price_type": "buyback_offer",
+    "item": "Samsung Galaxy Z Fold5 12GB RAM / 1TB",
+    "amount_min": 10500.0,
+    "amount_max": 10500.0,
+    "currency": "THB",
+    "market": "TH",
+    "device_state": "working",
+    "part_quality": "not_applicable",
+    "scenario_id": null,
+    "source_url": "https://atmobile.app/price/galaxy-z-fold-5-xqhqj",
+    "source_title": "ราคารับซื้อ Samsung Galaxy Z Fold 5 มือสอง | AT MOBILE",
+    "retrieved_at": "2026-12-07T16:45:22.662328Z",
+    "match_level": "exact",
+    "matching_conditions": "Maximum offer for a device in complete condition with all accessories.",
+    "limitations": "Maximum, not a guaranteed offer; final price depends on inspection. User's storage and RAM are unknown.",
+    "simulated": false,
+    "condition_grade": "A",
+    "applies_to": null
+   },
+   {
+    "price_type": "buyback_offer",
+    "item": "Samsung Galaxy Z Fold5 256GB",
+    "amount_min": 13000.0,
+    "amount_max": 13000.0,
+    "currency": "THB",
+    "market": "TH",
+    "device_state": "working",
+    "part_quality": "not_applicable",
+    "scenario_id": null,
+    "source_url": "https://bkkway.com/price-list",
+    "source_title": "ราคารับซื้อมือถือมือสอง | BKK WAY",
+    "retrieved_at": "2026-12-07T16:45:22.662328Z",
+    "match_level": "exact",
+    "matching_conditions": "Published maximum buyback price for the 256GB model.",
+    "limitations": "Maximum offer; actual price depends on condition, battery and accessories. User's storage is unknown.",
+    "simulated": false,
+    "condition_grade": "A",
+    "applies_to": null
+   },
+   {
+    "price_type": "buyback_offer",
+    "item": "Samsung Galaxy Z Fold5 512GB",
+    "amount_min": 13900.0,
+    "amount_max": 13900.0,
+    "currency": "THB",
+    "market": "TH",
+    "device_state": "working",
+    "part_quality": "not_applicable",
+    "scenario_id": null,
+    "source_url": "https://bkkway.com/price-list",
+    "source_title": "ราคารับซื้อมือถือมือสอง | BKK WAY",
+    "retrieved_at": "2026-12-07T16:45:22.662328Z",
+    "match_level": "exact",
+    "matching_conditions": "Published maximum buyback price for the 512GB model.",
+    "limitations": "Maximum offer; actual price depends on condition, battery and accessories. User's storage is unknown.",
+    "simulated": false,
+    "condition_grade": "A",
+    "applies_to": null
+   },
+   {
+    "price_type": "buyback_offer",
+    "item": "Samsung Galaxy Z Fold5 1TB",
+    "amount_min": 15600.0,
+    "amount_max": 15600.0,
+    "currency": "THB",
+    "market": "TH",
+    "device_state": "working",
+    "part_quality": "not_applicable",
+    "scenario_id": null,
+    "source_url": "https://bkkway.com/price-list",
+    "source_title": "ราคารับซื้อมือถือมือสอง | BKK WAY",
+    "retrieved_at": "2026-12-07T16:45:22.662328Z",
+    "match_level": "exact",
+    "matching_conditions": "Published maximum buyback price for the 1TB model.",
+    "limitations": "Maximum offer; actual price depends on condition, battery and accessories. User's storage is unknown.",
+    "simulated": false,
+    "condition_grade": "A",
+    "applies_to": null
+   },
+   {
+    "price_type": "repair_quote",
+    "item": "Galaxy Z Fold5 outer-screen replacement",
+    "amount_min": 3000.0,
+    "amount_max": 3800.0,
+    "currency": "THB",
+    "market": "TH",
+    "device_state": "damaged_or_faulty",
+    "part_quality": "unknown",
+    "scenario_id": "front_glass_or_screen",
+    "source_url": "https://samhubservice.com/samsung-screen-price-2025/",
+    "source_title": "เปลี่ยนจอ Samsung ราคาเท่าไร 2025 | Sam Hub Service",
+    "retrieved_at": "2026-12-07T16:45:22.662328Z",
+    "match_level": "exact",
+    "matching_conditions": "Published price range for replacing the Z Fold5 outer screen.",
+    "limitations": "2025 indicative replacement pricing, not an individual quote. The page describes shop parts as service-centre-comparable but does not establish whether this particular screen is genuine or aftermarket. It does not separately itemize labor or tax.",
+    "simulated": false,
+    "condition_grade": "unspecified",
+    "applies_to": null
+   }
+  ],
+  "channels": [
+   {
+    "price_type": "asking_price",
+    "status": "found",
+    "note": ""
+   },
+   {
+    "price_type": "completed_sale",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "buyback_offer",
+    "status": "found",
+    "note": ""
+   },
+   {
+    "price_type": "part_price",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "repair_labor",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "repair_quote",
+    "status": "found",
+    "note": ""
+   },
+   {
+    "price_type": "deduction",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   }
+  ],
+  "repair_scenarios": [
+   {
+    "id": "front_glass_or_screen",
+    "needs": [
+     "Visible damage: Outer screen or screen protector near the camera cutout"
+    ],
+    "title": "Front glass / screen replacement",
+    "description": "Replace the cracked front glass or screen assembly."
+   }
+  ],
+  "issues": [],
+  "dropped_records": 1,
+  "notes": [
+   "The brief calls the device grade A while assigning level 2 to obs-1 and obs-2; this conflicts with its stated grade-A meaning of every issue being level 1 or below.",
+   "Storage and RAM were not supplied, so capacity-specific prices are kept separate. Model identity was user-confirmed but not independently verified.",
+   "No published monetary deductions were found for obs-1, obs-2, obs-3 or obs-4.",
+   "Screen replacement is a possible repair scenario, not a diagnosis. The supplied evidence does not establish whether the damage is to the protector or the screen itself.",
+   "1 result(s) were discarded because their source was not a cited page, or their market or currency did not match the selected country."
+  ]
+ },
+ "recommendation": {
+  "options": [
+   {
+    "action": "reuse",
+    "title": "Keep using it",
+    "summary": "Keep using the device as it is.",
+    "prerequisites": [],
+    "tradeoffs": [
+     "No cash income; avoids buying a replacement.",
+     "Visible damage stays unrepaired."
+    ],
+    "uncertainty": [],
+    "sale_channels": [],
+    "sale_basis": null,
+    "gross_sale": null,
+    "repair_cost": null,
+    "repair_cost_complete": true,
+    "net_proceeds": null,
+    "avoided_cost": {
+     "min": 11500.0,
+     "max": 11500.0,
+     "currency": "THB"
+    },
+    "financial_status": "conditional",
+    "financial_note": "Reuse earns no sale proceeds. The value shown is the avoided cost of buying a similar used device, based on asking prices, not income."
+   },
+   {
+    "action": "resell_as_is",
+    "title": "Sell it as it is",
+    "summary": "Sell the device in its current condition with an honest description.",
+    "prerequisites": [
+     "Back up, sign out of iCloud / Google / Samsung (turn off Find My), then factory reset and remove SIM and memory cards. A device still locked to an account sells only for parts."
+    ],
+    "tradeoffs": [
+     "Buyer takes on any repair."
+    ],
+    "uncertainty": [],
+    "sale_channels": [
+     {
+      "price_type": "buyback_offer",
+      "device_state": "grade A",
+      "range": {
+       "min": 9000.0,
+       "max": 15600.0,
+       "currency": "THB"
+      },
+      "records": 6,
+      "used_for_calculation": true,
+      "note": "Prices the sources give for grade A devices."
+     }
+    ],
+    "sale_basis": "buyback_offer",
+    "gross_sale": {
+     "min": 9000.0,
+     "max": 15600.0,
+     "currency": "THB"
+    },
+    "repair_cost": null,
+    "repair_cost_complete": true,
+    "net_proceeds": {
+     "min": 9000.0,
+     "max": 15600.0,
+     "currency": "THB"
+    },
+    "avoided_cost": null,
+    "financial_status": "conditional",
+    "financial_note": "Gross sale uses buyback offers (6 record(s)); other channels are shown separately, not averaged. Selling fees are not included. Conditional because the device grade is provisional (Outer screen or screen protector near the camera cutout could not be rated from the photos.; Outer screen surface could not be rated from the photos.). The estimate assumes the device's condition is as recorded."
+   },
+   {
+    "action": "repair_then_reuse",
+    "title": "Fix it and keep it",
+    "summary": "Repair the identified issues, then keep using the device.",
+    "prerequisites": [
+     "Get a quote for the specific fault before paying for repair."
+    ],
+    "tradeoffs": [
+     "Pays repair cost; extends the device's life."
+    ],
+    "uncertainty": [],
+    "sale_channels": [],
+    "sale_basis": null,
+    "gross_sale": null,
+    "repair_cost": {
+     "min": 3000.0,
+     "max": 3800.0,
+     "currency": "THB"
+    },
+    "repair_cost_complete": true,
+    "net_proceeds": null,
+    "avoided_cost": {
+     "min": 7700.0,
+     "max": 8500.0,
+     "currency": "THB"
+    },
+    "financial_status": "conditional",
+    "financial_note": "No sale proceeds. Value is the avoided replacement cost (asking prices) minus the repair cost."
+   },
+   {
+    "action": "repair_then_resell",
+    "title": "Fix it, then sell",
+    "summary": "Repair the identified issues, then sell the device.",
+    "prerequisites": [
+     "Get a quote for the specific fault before paying for repair."
+    ],
+    "tradeoffs": [
+     "Repair cost is paid before sale; price is not guaranteed."
+    ],
+    "uncertainty": [],
+    "sale_channels": [
+     {
+      "price_type": "buyback_offer",
+      "device_state": "working",
+      "range": {
+       "min": 9000.0,
+       "max": 15600.0,
+       "currency": "THB"
+      },
+      "records": 6,
+      "used_for_calculation": true,
+      "note": ""
+     },
+     {
+      "price_type": "asking_price",
+      "device_state": "working",
+      "range": {
+       "min": 11500.0,
+       "max": 11500.0,
+       "currency": "THB"
+      },
+      "records": 1,
+      "used_for_calculation": false,
+      "note": ""
+     }
+    ],
+    "sale_basis": "buyback_offer",
+    "gross_sale": {
+     "min": 9000.0,
+     "max": 15600.0,
+     "currency": "THB"
+    },
+    "repair_cost": {
+     "min": 3000.0,
+     "max": 3800.0,
+     "currency": "THB"
+    },
+    "repair_cost_complete": true,
+    "net_proceeds": {
+     "min": 5200.0,
+     "max": 12600.0,
+     "currency": "THB"
+    },
+    "avoided_cost": null,
+    "financial_status": "complete",
+    "financial_note": "Net proceeds = gross sale of a working device minus repair cost. Gross sale uses buyback offers (6 record(s)); other channels are shown separately, not averaged. Selling fees are not included."
+   }
+  ],
+  "financial_ranking": {
+   "basis": "financial_value",
+   "order": [
+    "repair_then_resell"
+   ],
+   "conditional": [
+    "resell_as_is"
+   ],
+   "unranked": [],
+   "explanation": [
+    "Ordered by the midpoint of each net-proceeds range in local currency. Ranges are estimates, not quotes.",
+    "Sale options are compared on buyback offers, the most reliable channel available for all of them.",
+    "Conditional (asking prices, partial or incomplete repair costs, or no common channel): Sell it as it is.",
+    "Keep using it is not ranked here because it earns no cash. Its value is the avoided cost of buying a similar used device (THB 11,500–11,500), which only applies if you would otherwise buy one.",
+    "Fix it and keep it is not ranked here because it earns no cash. Its value is the avoided cost of buying a similar used device (THB 7,700–8,500), which only applies if you would otherwise buy one."
+   ],
+   "complete": false
+  },
+  "resource_ranking": {
+   "basis": "resource_use",
+   "order": [
+    "reuse",
+    "repair_then_reuse",
+    "repair_then_resell",
+    "resell_as_is"
+   ],
+   "conditional": [],
+   "unranked": [],
+   "explanation": [
+    "Ordered by life extension: keeping a device in use comes before repair, resale and then recycling.",
+    "This is a qualitative order. No environmental savings are quantified."
+   ],
+   "complete": true
+  },
+  "safety_constrained": false,
+  "conditional_findings": [
+   "Prices assume the model you selected. It was not verified from the photos."
+  ],
+  "rankings_differ": "The rankings differ: Fix it, then sell scores best on available price evidence, while Keep using it extends the device's life the most. There is no universal weighting between money and resource use; choose what matters to you.",
+  "disclaimers": [
+   "Value ranges are estimates from listed evidence, not guaranteed sale prices or repair quotations.",
+   "Function results are user-reported, not remotely verified.",
+   "Physical findings come from external photos only."
+  ],
+  "disposal_guidance": [
+   "If you later decide the device has reached end of life, use a certified e-waste collection point or a manufacturer or retailer take-back programme. Do not put it in household waste.",
+   "Back up and erase your data, sign out of accounts and remove SIM or memory cards first where possible."
+  ],
+  "grade": {
+   "grade": "A",
+   "meaning": "Every issue is at level 1 or below.",
+   "reasons": [
+    "Every recorded issue is at level 1 or below."
+   ],
+   "provisional": true,
+   "provisional_reasons": [
+    "Outer screen or screen protector near the camera cutout could not be rated from the photos.",
+    "Outer screen surface could not be rated from the photos."
+   ]
+  },
+  "repair_advice": [
+   {
+    "issue_id": "obs-3",
+    "target": "Top edge and side frame",
+    "kind": "physical",
+    "level": 1,
+    "level_text": "Level 1 (Minor): Small scuffs or paint wear on edges.",
+    "priority": 3,
+    "advice": "not_needed",
+    "reason": "Minor (level 1): it does not change the grade, so repairing it rarely pays off.",
+    "repair_cost": null,
+    "repair_options": [],
+    "grade_now": "A",
+    "grade_after": "A",
+    "value_now": {
+     "min": 9000.0,
+     "max": 15600.0,
+     "currency": "THB"
+    },
+    "value_after": {
+     "min": 9000.0,
+     "max": 15600.0,
+     "currency": "THB"
+    },
+    "value_gain": null
+   },
+   {
+    "issue_id": "obs-4",
+    "target": "Hinge cover",
+    "kind": "physical",
+    "level": 1,
+    "level_text": "Level 1 (Minor): Light wear on the hinge cover.",
+    "priority": 3,
+    "advice": "not_needed",
+    "reason": "Minor (level 1): it does not change the grade, so repairing it rarely pays off.",
+    "repair_cost": null,
+    "repair_options": [],
+    "grade_now": "A",
+    "grade_after": "A",
+    "value_now": {
+     "min": 9000.0,
+     "max": 15600.0,
+     "currency": "THB"
+    },
+    "value_after": {
+     "min": 9000.0,
+     "max": 15600.0,
+     "currency": "THB"
+    },
+    "value_gain": null
+   }
+  ]
+ }
+}

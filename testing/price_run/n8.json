@@ -1,0 +1,671 @@
+{
+ "id": "n8",
+ "folder": "Nokia N8",
+ "photos": [
+  "IMG_2853.JPG",
+  "IMG_2854.JPG",
+  "IMG_2855.JPG",
+  "IMG_2856.JPG",
+  "IMG_2857.JPG",
+  "IMG_2858.JPG"
+ ],
+ "brand": "Nokia",
+ "model": "N8",
+ "function_state": "dead",
+ "assessment_id": "pricetest-n8-fe7939",
+ "physical": {
+  "source": "live",
+  "model": "gpt-6.1-terra",
+  "device_type": "mobile",
+  "observations": [
+   {
+    "id": "obs-1",
+    "kind": "cosmetic_wear",
+    "part": "Front screen surface",
+    "description": "Several fine scratches and marks are visible, particularly near the upper part of the screen.",
+    "views": [
+     "front"
+    ],
+    "visible_evidence": "Thin intersecting lines and smaller surface marks appear on the dark glass.",
+    "uncertainty": "medium",
+    "uncertainty_reason": "Reflections and residue make the depth of the marks difficult to judge. The screen was off, so their visibility over an image cannot be assessed.",
+    "risk_type": null,
+    "part_category": "screen",
+    "severity": 1,
+    "severity_reason": "Closest match is light scratches: several fine lines are visible near the upper viewing area, with no definite crack or chip. Visibility with the screen on cannot be verified."
+   },
+   {
+    "id": "obs-2",
+    "kind": "cosmetic_wear",
+    "part": "Exposed frame and screen rim",
+    "description": "Small scuffs and finish wear are visible along the exposed edges.",
+    "views": [
+     "front",
+     "left",
+     "right"
+    ],
+    "visible_evidence": "Small light-colored marks appear along the screen rim and near the lower right-side case opening.",
+    "uncertainty": "medium",
+    "uncertainty_reason": "The case covers much of the frame, and some marks may be dirt rather than finish wear.",
+    "risk_type": null,
+    "part_category": "frame",
+    "severity": 1,
+    "severity_reason": "Matches small scuffs or paint wear on edges: a few small marks are visible on the rim and exposed side."
+   },
+   {
+    "id": "obs-3",
+    "kind": "cosmetic_wear",
+    "part": "Left-side port",
+    "description": "Light residue or wear is visible around the small side port.",
+    "views": [
+     "left"
+    ],
+    "visible_evidence": "Pale material is visible at the lower edge and inside the port opening.",
+    "uncertainty": "medium",
+    "uncertainty_reason": "The photo does not clearly distinguish dirt from surface wear inside the opening.",
+    "risk_type": null,
+    "part_category": "ports_buttons",
+    "severity": 1,
+    "severity_reason": "Matches light wear or dirt around a port: residue is visible around one small port."
+   },
+   {
+    "id": "obs-4",
+    "kind": "physical_damage",
+    "part": "Left-side card-slot covers",
+    "description": "The card-slot area is exposed, and its covers appear absent or open.",
+    "views": [
+     "left"
+    ],
+    "visible_evidence": "A long opening exposes two dark recessed slot areas, with no covers visibly seated over them.",
+    "uncertainty": "high",
+    "uncertainty_reason": "The angle and case prevent determining whether the covers are missing, open, or concealed.",
+    "risk_type": null,
+    "part_category": "other",
+    "severity": null,
+    "severity_reason": "A missing-part anchor cannot be selected confidently because the covers may be open or hidden rather than missing."
+   },
+   {
+    "id": "obs-5",
+    "kind": "unassessable",
+    "part": "Back panel and covered frame",
+    "description": "Most of the phone's back and portions of its edges and corners cannot be assessed beneath the fitted case.",
+    "views": [
+     "back",
+     "left",
+     "right",
+     "bottom"
+    ],
+    "visible_evidence": "The black case covers nearly all of the back and wraps around the corners.",
+    "uncertainty": "high",
+    "uncertainty_reason": "The covered phone surfaces are not visible; marks on the case cannot be attributed to the phone underneath.",
+    "risk_type": null,
+    "part_category": "back",
+    "severity": null,
+    "severity_reason": "The underlying panel is obscured."
+   },
+   {
+    "id": "obs-6",
+    "kind": "unassessable",
+    "part": "Rear camera lens cover",
+    "description": "Fine marks on the lens cover cannot be reliably assessed.",
+    "views": [
+     "back"
+    ],
+    "visible_evidence": "The camera area is visible, but the dark lens cover is small in the photo.",
+    "uncertainty": "high",
+    "uncertainty_reason": "Image detail and reflections are insufficient to judge fine scratches or small chips.",
+    "risk_type": null,
+    "part_category": "camera_lens",
+    "severity": null,
+    "severity_reason": "Insufficient detail to choose a lens-cover level."
+   }
+  ],
+  "unassessable_areas": [
+   "Back panel and frame areas concealed by the case",
+   "Fine condition of the rear camera lens cover",
+   "Screen appearance when illuminated",
+   "Whether the left-side card-slot covers are missing or merely open or concealed"
+  ],
+  "identity": {
+   "evidence_strength": "strong",
+   "candidates": [
+    {
+     "brand": "Nokia",
+     "model": "N8",
+     "evidence": "The front is marked NOKIA and N8; the bottom label shows Model N8-00."
+    }
+   ],
+   "visible_specs": [
+    "Bottom label: Model N8-00, Type RM-596",
+    "Rear camera marking: Carl Zeiss, 12MP AF"
+   ],
+   "notes": "Identification is based on visible device markings."
+  },
+  "summary": "The phone has fine screen scratches, minor exposed-edge wear and residue around a side port. The left card-slot area is exposed, but the cover status is unclear. The case prevents assessment of most of the back and some edges.",
+  "view_check": "slot_assignment_only"
+ },
+ "functional": {
+  "outcomes": [
+   {
+    "check_id": "power_on",
+    "label": "Power on",
+    "status": "fail",
+    "note": "",
+    "accessory_check": null,
+    "level": null,
+    "level_source": null,
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "account_lock",
+    "label": "Account sign-out",
+    "status": "unavailable_power_failed",
+    "note": "",
+    "accessory_check": null,
+    "level": null,
+    "level_source": null,
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "charging",
+    "label": "Charging",
+    "status": "not_answered",
+    "note": "",
+    "accessory_check": null,
+    "level": null,
+    "level_source": null,
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "battery",
+    "label": "Battery",
+    "status": "unavailable_power_failed",
+    "note": "",
+    "accessory_check": null,
+    "level": null,
+    "level_source": null,
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "display",
+    "label": "Display",
+    "status": "unavailable_power_failed",
+    "note": "",
+    "accessory_check": null,
+    "level": null,
+    "level_source": null,
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "touch",
+    "label": "Touch",
+    "status": "unavailable_power_failed",
+    "note": "",
+    "accessory_check": null,
+    "level": null,
+    "level_source": null,
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "sound",
+    "label": "Sound",
+    "status": "unavailable_power_failed",
+    "note": "",
+    "accessory_check": null,
+    "level": null,
+    "level_source": null,
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "microphone_camera",
+    "label": "Microphone and cameras",
+    "status": "unavailable_power_failed",
+    "note": "",
+    "accessory_check": null,
+    "level": null,
+    "level_source": null,
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "ports",
+    "label": "Ports and connections",
+    "status": "unavailable_power_failed",
+    "note": "",
+    "accessory_check": null,
+    "level": null,
+    "level_source": null,
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   }
+  ],
+  "clarifications": [],
+  "conditional_findings": [
+   "Power on failed, but how badly was not given, so the device grade is provisional.",
+   "Charging: unknown (not answered). Treated as unknown, not as working.",
+   "The device did not power on. Causes range from an empty or worn battery to a charger or board fault; this alone does not mean recycling is the best option."
+  ],
+  "complete": false,
+  "blocked_by_safety": false,
+  "disclaimer": "Function results are user-reported, not remotely verified hardware measurements."
+ },
+ "grade": {
+  "grade": {
+   "grade": "D",
+   "meaning": "A level-4 issue, or the device does not power on.",
+   "reasons": [
+    "The device does not power on."
+   ],
+   "provisional": true,
+   "provisional_reasons": [
+    "Left-side card-slot covers could not be rated from the photos.",
+    "How badly power on fails was not given.",
+    "Charging is unknown."
+   ]
+  },
+  "issues": [
+   {
+    "id": "obs-1",
+    "label": "Front screen surface",
+    "level": 1,
+    "detail": "Light scratches visible only at an angle; nothing in the viewing area when the screen is on."
+   },
+   {
+    "id": "obs-2",
+    "label": "Exposed frame and screen rim",
+    "level": 1,
+    "detail": "Small scuffs or paint wear on edges."
+   },
+   {
+    "id": "obs-3",
+    "label": "Left-side port",
+    "level": 1,
+    "detail": "Light wear or dirt around a port or button."
+   },
+   {
+    "id": "obs-4",
+    "label": "Left-side card-slot covers",
+    "level": 2,
+    "detail": "Not rated."
+   },
+   {
+    "id": "check:power_on",
+    "label": "Power on",
+    "level": 2,
+    "detail": "Failed; severity not given."
+   }
+  ]
+ },
+ "price_request": {
+  "device_type": "mobile",
+  "identity": {
+   "status": "confirmed",
+   "brand": "Nokia",
+   "model": "N8"
+  },
+  "country": "TH",
+  "area": null,
+  "condition_summary": [
+   "cosmetic_wear: Front screen surface",
+   "cosmetic_wear: Exposed frame and screen rim",
+   "cosmetic_wear: Left-side port",
+   "physical_damage: Left-side card-slot covers"
+  ],
+  "damaged_parts": [
+   "Left-side card-slot covers"
+  ],
+  "failed_checks": [
+   "power_on"
+  ],
+  "accessory_ruled_out": false,
+  "grade": "D",
+  "issues": [
+   {
+    "id": "obs-1",
+    "label": "Front screen surface",
+    "level": 1,
+    "detail": "Light scratches visible only at an angle; nothing in the viewing area when the screen is on."
+   },
+   {
+    "id": "obs-2",
+    "label": "Exposed frame and screen rim",
+    "level": 1,
+    "detail": "Small scuffs or paint wear on edges."
+   },
+   {
+    "id": "obs-3",
+    "label": "Left-side port",
+    "level": 1,
+    "detail": "Light wear or dirt around a port or button."
+   },
+   {
+    "id": "obs-4",
+    "label": "Left-side card-slot covers",
+    "level": 2,
+    "detail": "Not rated."
+   },
+   {
+    "id": "check:power_on",
+    "label": "Power on",
+    "level": 2,
+    "detail": "Failed; severity not given."
+   }
+  ],
+  "measurements": {}
+ },
+ "prices": {
+  "source": "live",
+  "model": "gpt-6.1-terra",
+  "country": "TH",
+  "identity_label": "Nokia N8",
+  "status": "insufficient_data",
+  "retrieved_at": "2026-12-07T16:50:04.430820Z",
+  "records": [],
+  "channels": [
+   {
+    "price_type": "asking_price",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "completed_sale",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "buyback_offer",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "part_price",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "repair_labor",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "repair_quote",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "deduction",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   }
+  ],
+  "repair_scenarios": [
+   {
+    "id": "casing",
+    "needs": [
+     "Visible damage: Left-side card-slot covers"
+    ],
+    "title": "Casing repair",
+    "description": "Repair or replace the damaged casing part."
+   },
+   {
+    "id": "battery",
+    "needs": [
+     "Does not power on"
+    ],
+    "title": "Battery replacement",
+    "description": "Replace the battery."
+   },
+   {
+    "id": "charging_port",
+    "needs": [
+     "Does not power on"
+    ],
+    "title": "Charging port repair",
+    "description": "Repair or replace the charging port."
+   },
+   {
+    "id": "board_level",
+    "needs": [
+     "Does not power on"
+    ],
+    "title": "Internal board repair",
+    "description": "Board-level diagnosis and repair by a technician."
+   }
+  ],
+  "issues": [],
+  "dropped_records": 3,
+  "notes": [
+   "The device identity was user-confirmed but not independently verified.",
+   "No published per-device buyback offer for a non-powering Nokia N8, issue-specific deduction, or repair quote for the listed scenarios was found.",
+   "A retrieved second-hand N8 listing was marked out of stock, so it was not recorded as an active asking price.",
+   "Failure to power on does not establish whether the battery, charging port, board, or another component is responsible.",
+   "3 result(s) were discarded because their source was not a cited page, or their market or currency did not match the selected country.",
+   "No local price evidence found. Prices from other countries are not substituted."
+  ]
+ },
+ "recommendation": {
+  "options": [
+   {
+    "action": "resell_as_is",
+    "title": "Sell it as it is",
+    "summary": "Sell as not working / for parts, stating that it does not power on.",
+    "prerequisites": [
+     "Describe the fault honestly."
+    ],
+    "tradeoffs": [
+     "Lower price than a working device."
+    ],
+    "uncertainty": [
+     "Function not fully checked; outcome depends on actual function.",
+     "Cause of the power failure is unknown."
+    ],
+    "sale_channels": [],
+    "sale_basis": null,
+    "gross_sale": null,
+    "repair_cost": null,
+    "repair_cost_complete": true,
+    "net_proceeds": null,
+    "avoided_cost": null,
+    "financial_status": "insufficient",
+    "financial_note": "No local sale evidence for this condition. Conditional because some functional checks are unknown or unanswered. The estimate assumes the device's condition is as recorded."
+   },
+   {
+    "action": "repair_then_reuse",
+    "title": "Fix it and keep it",
+    "summary": "Repair the identified issues, then keep using the device.",
+    "prerequisites": [
+     "Get a quote for the specific fault before paying for repair.",
+     "Have a technician diagnose the cause; a basic symptom does not identify the failed part."
+    ],
+    "tradeoffs": [
+     "Pays repair cost; extends the device's life."
+    ],
+    "uncertainty": [
+     "No repair price evidence available.",
+     "Function not fully checked; outcome depends on actual function."
+    ],
+    "sale_channels": [],
+    "sale_basis": null,
+    "gross_sale": null,
+    "repair_cost": null,
+    "repair_cost_complete": false,
+    "net_proceeds": null,
+    "avoided_cost": null,
+    "financial_status": "insufficient",
+    "financial_note": "No sale proceeds. Value is the avoided replacement cost (asking prices) minus the repair cost. The repair cost is incomplete, so this comparison is conditional. A priced repair does not prove the device will work afterwards. Conditional because some functional checks are unknown or unanswered; the cause of “Does not power on” is not confirmed. The estimate assumes the device's condition is as recorded."
+   },
+   {
+    "action": "repair_then_resell",
+    "title": "Fix it, then sell",
+    "summary": "Repair the identified issues, then sell the device.",
+    "prerequisites": [
+     "Get a quote for the specific fault before paying for repair.",
+     "Have a technician diagnose the cause; a basic symptom does not identify the failed part."
+    ],
+    "tradeoffs": [
+     "Repair cost is paid before sale; price is not guaranteed."
+    ],
+    "uncertainty": [
+     "No repair price evidence available.",
+     "Function not fully checked; outcome depends on actual function."
+    ],
+    "sale_channels": [],
+    "sale_basis": null,
+    "gross_sale": null,
+    "repair_cost": null,
+    "repair_cost_complete": false,
+    "net_proceeds": null,
+    "avoided_cost": null,
+    "financial_status": "insufficient",
+    "financial_note": "Net proceeds = gross sale of a working device minus repair cost. No local sale evidence for this condition. The repair cost is incomplete, so this comparison is conditional. A priced repair does not prove the device will work afterwards. Conditional because some functional checks are unknown or unanswered; the cause of “Does not power on” is not confirmed. The estimate assumes the device's condition is as recorded."
+   }
+  ],
+  "financial_ranking": {
+   "basis": "financial_value",
+   "order": [],
+   "conditional": [],
+   "unranked": [
+    "resell_as_is",
+    "repair_then_resell"
+   ],
+   "explanation": [
+    "Ordered by the midpoint of each net-proceeds range in local currency. Ranges are estimates, not quotes.",
+    "No single sale channel covers all sale options, so they could not be compared on one basis.",
+    "Not ranked (insufficient price data): Sell it as it is, Fix it, then sell.",
+    "Fix it and keep it is not ranked here because it earns no cash. Its value is the avoided cost of buying a similar used device (insufficient data), which only applies if you would otherwise buy one."
+   ],
+   "complete": false
+  },
+  "resource_ranking": {
+   "basis": "resource_use",
+   "order": [
+    "repair_then_reuse",
+    "repair_then_resell",
+    "resell_as_is"
+   ],
+   "conditional": [],
+   "unranked": [],
+   "explanation": [
+    "Ordered by life extension: keeping a device in use comes before repair, resale and then recycling.",
+    "This is a qualitative order. No environmental savings are quantified."
+   ],
+   "complete": true
+  },
+  "safety_constrained": false,
+  "conditional_findings": [
+   "Functional checks are incomplete, so results are conditional on how the device actually works.",
+   "Prices assume the model you selected. It was not verified from the photos."
+  ],
+  "rankings_differ": null,
+  "disclaimers": [
+   "Value ranges are estimates from listed evidence, not guaranteed sale prices or repair quotations.",
+   "Function results are user-reported, not remotely verified.",
+   "Physical findings come from external photos only."
+  ],
+  "disposal_guidance": [
+   "A device that does not work can still be sold: per device for parts (popular models such as recent iPhone or Samsung phones), or by weight as e-waste scrap. Mobile repair shops and e-waste buyers usually pay more than general scrap dealers, so compare offers.",
+   "Do not remove, puncture or bend the battery yourself. Tell the buyer the battery is inside; scrap buyers often deduct its weight or remove it themselves because it needs special handling.",
+   "If you later decide the device has reached end of life, use a certified e-waste collection point or a manufacturer or retailer take-back programme. Do not put it in household waste.",
+   "Back up and erase your data, sign out of accounts and remove SIM or memory cards first where possible."
+  ],
+  "grade": {
+   "grade": "D",
+   "meaning": "A level-4 issue, or the device does not power on.",
+   "reasons": [
+    "The device does not power on."
+   ],
+   "provisional": true,
+   "provisional_reasons": [
+    "Left-side card-slot covers could not be rated from the photos.",
+    "How badly power on fails was not given.",
+    "Charging is unknown."
+   ]
+  },
+  "repair_advice": [
+   {
+    "issue_id": "check:power_on",
+    "target": "Power on",
+    "kind": "function",
+    "level": null,
+    "level_text": "Failed; severity not given.",
+    "priority": 2,
+    "advice": "get_quote",
+    "reason": "No local repair price was found. Get a quote for this specific issue before deciding.",
+    "repair_cost": null,
+    "repair_options": [],
+    "grade_now": "D",
+    "grade_after": "A",
+    "value_now": null,
+    "value_after": null,
+    "value_gain": null
+   },
+   {
+    "issue_id": "obs-1",
+    "target": "Front screen surface",
+    "kind": "physical",
+    "level": 1,
+    "level_text": "Level 1 (Minor): Light scratches visible only at an angle; nothing in the viewing area when the screen is on.",
+    "priority": 3,
+    "advice": "not_needed",
+    "reason": "Minor (level 1): it does not change the grade, so repairing it rarely pays off.",
+    "repair_cost": null,
+    "repair_options": [],
+    "grade_now": "D",
+    "grade_after": "D",
+    "value_now": null,
+    "value_after": null,
+    "value_gain": null
+   },
+   {
+    "issue_id": "obs-2",
+    "target": "Exposed frame and screen rim",
+    "kind": "physical",
+    "level": 1,
+    "level_text": "Level 1 (Minor): Small scuffs or paint wear on edges.",
+    "priority": 3,
+    "advice": "not_needed",
+    "reason": "Minor (level 1): it does not change the grade, so repairing it rarely pays off.",
+    "repair_cost": null,
+    "repair_options": [],
+    "grade_now": "D",
+    "grade_after": "D",
+    "value_now": null,
+    "value_after": null,
+    "value_gain": null
+   },
+   {
+    "issue_id": "obs-3",
+    "target": "Left-side port",
+    "kind": "physical",
+    "level": 1,
+    "level_text": "Level 1 (Minor): Light wear or dirt around a port or button.",
+    "priority": 3,
+    "advice": "not_needed",
+    "reason": "Minor (level 1): it does not change the grade, so repairing it rarely pays off.",
+    "repair_cost": null,
+    "repair_options": [],
+    "grade_now": "D",
+    "grade_after": "D",
+    "value_now": null,
+    "value_after": null,
+    "value_gain": null
+   }
+  ]
+ }
+}
