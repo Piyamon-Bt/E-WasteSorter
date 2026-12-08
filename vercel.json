@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
   "installCommand": "cd frontend && npm ci",
   "buildCommand": "cd frontend && VITE_DEMO=true npm run build",
   "outputDirectory": "frontend/dist",
@@ -10,5 +11,10 @@
       "excludeFiles": "{frontend,ml,testing,docs,dataset,audit,backend/tests,backend/.venv,backend/data}/**"
     }
   },
-  "rewrites": [{ "source": "/api/(.*)", "destination": "/api/index" }]
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index"
+    }
+  ]
 }
