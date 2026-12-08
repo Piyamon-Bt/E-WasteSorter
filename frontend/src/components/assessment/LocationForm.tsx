@@ -127,7 +127,7 @@ export function LocationForm() {
         )}
         <p className="text-[14px] text-muted">
           Your location is not saved. The country you choose limits the price search; current location does not
-          change the country. The map is from OpenStreetMap (free, no account); your pin is only sent with this search.
+          change the country. The map uses OpenFreeMap and OpenStreetMap (free, no account); your pin is only sent with this search.
         </p>
       </div>
 
