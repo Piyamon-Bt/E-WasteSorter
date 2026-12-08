@@ -11,8 +11,8 @@ from app.services import photo_quality as pq
 
 
 class FakeBlur:
-    def __init__(self, probs):  # probabilities for sharp, defocus, motion
-        self.logits = np.log(np.array([probs] * 5, dtype=np.float32))
+    def __init__(self, probs, crops=None):  # probabilities for sharp, defocus, motion; or one row per crop
+        self.logits = np.log(np.array(crops or [probs] * 5, dtype=np.float32))
 
     def run(self, _outputs, feeds):
         assert feeds["input"].shape == (5, 3, 224, 224)
@@ -65,6 +65,21 @@ def test_borderline_sharpness_only_warns(sessions):
     sessions(FakeBlur([0.45, 0.45, 0.1]), FakeDetector([PHONE_WELL_FRAMED]))
     q = pq.assess(IMAGE, "front", "mobile")
     assert q.verdict == "warn" and q.blur_type == "defocus" and "focus" in q.reasons[0]
+
+
+def test_one_blurry_crop_warns_even_when_the_average_is_sharp(sessions):
+    # The background is sharp in four crops; the device in the centre crop is out of focus.
+    crops = [[0.2, 0.75, 0.05]] + [[0.99, 0.005, 0.005]] * 4
+    sessions(FakeBlur(None, crops), FakeDetector([PHONE_WELL_FRAMED]))
+    q = pq.assess(IMAGE, "front", "mobile")
+    assert q.sharpness >= pq.SHARP_PASS and q.verdict == "warn" and q.blur_type == "defocus"
+    assert "Part of the photo" in q.reasons[0]
+
+
+def test_one_blurry_crop_never_forces_a_retake(sessions):
+    crops = [[0.01, 0.01, 0.98]] + [[0.99, 0.005, 0.005]] * 4
+    sessions(FakeBlur(None, crops), FakeDetector([PHONE_WELL_FRAMED]))
+    assert pq.assess(IMAGE, "front", "mobile").verdict == "warn"
 
 
 def test_tiny_device_is_retaken_and_small_device_warned(sessions):

@@ -28,6 +28,10 @@ WORK_SIDE, CROP = 640, 224
 MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 SHARP_PASS, SHARP_RETAKE = 0.6, 0.3  # P(sharp): ≥ pass, < retake, between = warn
+# Rule tested on 70 real photos (testing/sharpness-test.xlsx): the average of the five crops decides a retake, but
+# any one crop below SHARP_PASS warns. Real blurry photos are often blurry only on the device while the background
+# is sharp, and the average alone missed them (16/40 caught). This rule caught 26/40 with no sharp photo retaken;
+# those numbers were measured on the same photos the rule was chosen on, so they need a new photo set to confirm.
 
 # Device detector (COCO class ids)
 DETECTOR_SIDE = 640
@@ -83,12 +87,14 @@ def _crops(image: Image.Image) -> np.ndarray:
     return np.stack(arrays)
 
 
-def sharpness(image: Image.Image, session) -> tuple[float, str]:
+def sharpness(image: Image.Image, session) -> tuple[float, float, str]:
+    """Returns (average P(sharp) over the five crops, lowest P(sharp) of any crop, blur type)."""
     logits = session.run(None, {"input": _crops(image)})[0]
     p = np.exp(logits - logits.max(1, keepdims=True))
-    p = (p / p.sum(1, keepdims=True)).mean(0)
-    # The blur type is the more likely of the two blur classes, used for advice when the photo is not sharp.
-    return float(p[0]), BLUR_CLASSES[1 + int(p[1:].argmax())]
+    p = p / p.sum(1, keepdims=True)
+    mean, worst = p.mean(0), p[int(p[:, 0].argmin())]
+    # The blur type is the more likely of the two blur classes in the blurriest crop, used for advice.
+    return float(mean[0]), float(worst[0]), BLUR_CLASSES[1 + int(worst[1:].argmax())]
 
 
 def framing(image: Image.Image, device_type: str, session, min_score: float = MIN_SCORE) -> dict:
@@ -152,15 +158,18 @@ def assess(image: Image.Image, view: str, device_type: str | None, use_models: b
     result: dict = {}
     blur_session = _session("blur.onnx") if use_models else None
     if blur_session is not None:
-        sharp, kind = sharpness(image, blur_session)
-        result.update(sharpness=round(sharp, 3), blur_type=kind if sharp < SHARP_PASS else "none")
+        sharp, worst, kind = sharpness(image, blur_session)
+        result.update(sharpness=round(sharp, 3), blur_type=kind if worst < SHARP_PASS else "none")
         checked.append("sharpness model")
-        how = ("Hold the phone steady or rest it on something, and use more light."
+        how = ("Hold the camera and the device steady, and use more light."
                if kind == "motion" else "Tap the device on screen to focus, and keep at least 10–15 cm away.")
         if sharp < SHARP_RETAKE:
             reasons_retake.append(f"The photo is too blurry to inspect ({'motion blur' if kind == 'motion' else 'out of focus'}). {how}")
         elif sharp < SHARP_PASS:
             reasons_warn.append(f"The photo may be slightly blurry. {how}")
+        elif worst < SHARP_PASS:
+            # Sharp overall but blurry somewhere: often the device itself while the background is in focus.
+            reasons_warn.append(f"Part of the photo looks blurry. Check the device itself is in focus. {how}")
     else:
         gray = image.convert("L")
         gray.thumbnail((512, 512))
