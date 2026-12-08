@@ -21,6 +21,8 @@ export interface Money {
 export interface Health {
   status: string
   mode: 'mock' | 'live'
+  /** Public demo deployment: always mock, keys ignored. */
+  demo?: boolean
   openai: { key_configured: boolean; model: string; connection_verified: boolean }
   google_places: { key_configured: boolean; connection_verified: boolean }
   mock_scenarios: Record<string, string>

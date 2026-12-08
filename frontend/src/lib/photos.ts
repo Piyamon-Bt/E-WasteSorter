@@ -1,4 +1,5 @@
 import { api } from '../services/api'
+import { DEMO, shrinkPhoto } from './demo'
 import type { SlotPhoto } from '../types/assessment'
 
 export const MAX_BYTES = 10 * 1024 * 1024
@@ -38,9 +39,11 @@ export interface PhotoDeps {
   decode(url: string): Promise<{ width: number; height: number }>
   /** Server-made JPEG preview for files this browser cannot display. */
   preview(file: File): Promise<Blob>
+  /** Demo build only: a smaller copy to upload (the demo host limits request size). */
+  shrink?(file: File, url: string, width: number, height: number): Promise<File>
 }
 
-const defaultDeps: PhotoDeps = { decode, preview: (file) => api.preview(file) }
+const defaultDeps: PhotoDeps = { decode, preview: (file) => api.preview(file), shrink: DEMO ? shrinkPhoto : undefined }
 
 /**
  * Browser-side checks: type, size and decodability. The backend repeats these and
@@ -60,7 +63,8 @@ export async function preparePhoto(
   const url = URL.createObjectURL(file)
   try {
     const { width, height } = await deps.decode(url)
-    return { photo: { id: crypto.randomUUID(), file, url, slot, width, height, preview: true } }
+    const upload = deps.shrink ? await deps.shrink(file, url, width, height).catch(() => file) : file
+    return { photo: { id: crypto.randomUUID(), file: upload, url, slot, width, height, preview: true } }
   } catch {
     if (kind === 'heic') {
       // Most browsers other than Safari cannot show HEIC. Show a JPEG preview made by the backend;
@@ -70,7 +74,9 @@ export async function preparePhoto(
         const previewUrl = URL.createObjectURL(await deps.preview(file))
         try {
           const { width, height } = await deps.decode(previewUrl)
-          return { photo: { id: crypto.randomUUID(), file, url: previewUrl, slot, width, height, preview: true } }
+          // Demo build: upload the smaller JPEG preview instead of the large HEIC original.
+          const upload = deps.shrink ? await deps.shrink(file, previewUrl, width, height).catch(() => file) : file
+          return { photo: { id: crypto.randomUUID(), file: upload, url: previewUrl, slot, width, height, preview: true } }
         } catch {
           URL.revokeObjectURL(previewUrl)
         }
