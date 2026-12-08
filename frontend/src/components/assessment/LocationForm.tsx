@@ -5,6 +5,7 @@ import { useAssessment } from '../../state/AssessmentContext'
 import { useNavigation } from '../../state/Navigation'
 import { Button } from '../ui/Button'
 import { Notice } from '../ui/Notice'
+import { MapPinPicker } from './MapPinPicker'
 
 const OTHER = 'other'
 
@@ -110,11 +111,12 @@ export function LocationForm() {
         <Button variant="secondary" onClick={useCurrentLocation} disabled={locating}>
           <LocateFixed aria-hidden className="size-4" /> {locating ? 'Locating…' : 'Use current location'}
         </Button>
+        <MapPinPicker value={coords} onChange={(c) => { setGeoError(null); setCoords(c) }} />
         {coords && (
           <p className="text-[14px] text-muted">
-            Current location will be used to bias the service search and calculate straight-line distances.{' '}
+            This pin will be used to bias the service search and calculate straight-line distances.{' '}
             <button type="button" className="underline" onClick={() => setCoords(null)}>
-              Don’t use it
+              Remove pin
             </button>
           </p>
         )}
@@ -125,7 +127,7 @@ export function LocationForm() {
         )}
         <p className="text-[14px] text-muted">
           Your location is not saved. The country you choose limits the price search; current location does not
-          change the country.
+          change the country. The map is from OpenStreetMap (free, no account); your pin is only sent with this search.
         </p>
       </div>
 
@@ -133,7 +135,7 @@ export function LocationForm() {
         <Button onClick={search} disabled={!validCode || (!area.trim() && !coords) || state.research.status === 'processing'}>
           Search prices and services
         </Button>
-        {!area.trim() && !coords && <p className="text-[14px] text-muted">Enter an area or use your current location.</p>}
+        {!area.trim() && !coords && <p className="text-[14px] text-muted">Enter an area, use your current location or place a pin on the map.</p>}
         {country === OTHER && !validCode && <p className="text-[14px] text-muted">Enter a two-letter country code.</p>}
       </div>
     </div>
