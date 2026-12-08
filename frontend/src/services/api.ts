@@ -25,9 +25,11 @@ import type {
   Standards,
   UserResponse,
 } from '../types/api'
+import { DEMO } from '../lib/demo'
 import type { SlotPhoto } from '../types/assessment'
 
-export const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? 'http://localhost:8000'
+// The demo build talks to the backend on the same site (Vercel function under /api).
+export const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? (DEMO ? '' : 'http://localhost:8000')
 
 /** A backend error with a user-readable message and optional photo problems. */
 export class ApiError extends Error {

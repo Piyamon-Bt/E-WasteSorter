@@ -4,14 +4,59 @@
     {
       "name": "backend",
       "runtimeExecutable": "backend/.venv/bin/uvicorn",
-      "runtimeArgs": ["app.main:app", "--app-dir", "backend", "--port", "8000"],
+      "runtimeArgs": [
+        "app.main:app",
+        "--app-dir",
+        "backend",
+        "--port",
+        "8000"
+      ],
       "port": 8000
     },
     {
       "name": "frontend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "frontend", "run", "dev", "--", "--port", "5288", "--strictPort"],
+      "runtimeArgs": [
+        "--prefix",
+        "frontend",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5288",
+        "--strictPort"
+      ],
       "port": 5288
+    },
+    {
+      "name": "demo-backend",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "FRONTEND_ORIGIN=http://localhost:5290",
+        "backend/.venv/bin/uvicorn",
+        "api.index:app",
+        "--port",
+        "8010"
+      ],
+      "port": 8010
+    },
+    {
+      "name": "demo-frontend",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "VITE_DEMO=true",
+        "VITE_API_BASE_URL=http://localhost:8010",
+        "npm",
+        "--prefix",
+        "frontend",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5290",
+        "--strictPort"
+      ],
+      "port": 5290
     }
   ]
 }

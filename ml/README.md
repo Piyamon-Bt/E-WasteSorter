@@ -4,7 +4,7 @@ Two local models check each photo as soon as it is added, so blurry or badly fra
 
 | Model | What it does | Training |
 |---|---|---|
-| `backend/models/blur.onnx` | MobileNetV3-Small, 3 classes: sharp / defocus blur / motion blur. Five crops per photo, averaged. | **Trained here** (`train_blur.py`) |
+| `backend/models/blur.onnx` | MobileNetV3-Small, 3 classes: sharp / defocus blur / motion blur. Five crops per photo: the average decides a retake, the blurriest crop can warn. | **Trained here** (`train_blur.py`) |
 | `backend/models/device_detector.onnx` | torchvision Mask R-CNN with COCO weights. Finds the phone or laptop. The app uses its box and mask to measure fill ratio, cut-off edges and covered area. Minimum score 0.5, or 0.3 on face views (phone front/back, laptop screen/keyboard/lid); edge views skip it. | None: pretrained weights, used as is |
 
 ## Setup (training only; the backend needs only `onnxruntime`)
@@ -55,13 +55,15 @@ Source photos are selected as follows:
 - **Real test set (the numbers to report):** put labelled photos in `ml/test_photos/sharp/`, `ml/test_photos/defocus/` and `ml/test_photos/motion/`. They are git-ignored and must never be used for training. See `docs/PHOTO_TEST_SET_TH.md` for the shot list.
 - **Without that folder:** the script evaluates on the synthetic validation set and labels it as a sanity check. Synthetic numbers overstate real-world accuracy.
 
+To check a mixed folder against an answer key instead, put the photos in `ml/test_photos/sharpness_classify/` with a `labels.csv` (`file,label`) and run `backend/.venv/bin/python ml/classify_test.py`. It uses the backend's own code, so it reports both the model's class and the app's pass / warn / retake verdict, and writes `ml/out/sharpness_classify_results.csv`.
+
 The output has a confusion matrix, per-class precision and recall, and the app's decision ("usable" vs "retake"): the share of blurry photos caught, and the share of sharp photos wrongly rejected.
 
 The thresholds in `backend/app/services/photo_quality.py` are starting values:
 
 | Setting | Value |
 |---|---|
-| Sharpness: pass / warn / retake | P(sharp) ≥ 0.6 / 0.3–0.6 / < 0.3 |
+| Sharpness: pass / warn / retake | average P(sharp) ≥ 0.6 / 0.3–0.6 / < 0.3; also warn when any one crop is < 0.6 |
 | Fill ratio | 0.4 warn, 0.15 retake |
 | Covered area | outline dent or hand: 15% (phone) / 25% (laptop) warns; a hand over 30% of the device retakes |
 
@@ -74,7 +76,8 @@ Tune them on the real test set.
 | Synthetic validation, one centre crop (`ml/out/train_log.json`) | 95.5% accuracy after 8 epochs | Sanity check only |
 | Synthetic validation, ONNX five crops as in the backend (`ml/out/eval_synthetic.json`) | 98.8% three-class; blurry caught 100%; sharp wrongly rejected 0.6% (163 photos × 3 versions) | Same photo sources as training, so this overstates real-world accuracy |
 | 150 real dataset photos never used in training (the softest 30%) | 133 pass, 14 warn, 3 retake | No ground-truth labels: a behaviour check, not an accuracy figure |
-| **Real labelled test set** | **Not measured yet** | Needs `ml/test_photos/`, see the shot list |
+| **Real labelled test set, 7 Dec 2026** (70 photos: 30 sharp, 20 defocus, 20 motion; `testing/sharpness-test.xlsx`) | Average-only rule: blurry caught **16/40 (40%)** (defocus 2/20, motion 14/20); sharp wrongly flagged **1/30 (3%)**, none retaken | Most misses were blurry only on the device while the background was sharp |
+| Same 70 photos, current rule (average for retake, blurriest crop for warn) | Blurry caught 26/40 (65%), 9 retaken; sharp wrongly flagged 3/30 (10%), none retaken | Rule chosen on these photos, so optimistic: confirm on a new photo set before reporting |
 
 Covered area: an upright bounding-box rule wrongly flagged phones photographed at an angle (about 50% "covered"). It was replaced with mask solidity (mask area ÷ convex hull area), which does not change with rotation. On 19 real dataset photos the covered estimate is now 0.02–0.18.
 

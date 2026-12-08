@@ -1,0 +1,662 @@
+{
+ "id": "mi3",
+ "folder": "Xiaomi Mi3",
+ "photos": [
+  "IMG_2829.JPG",
+  "IMG_2830.JPG",
+  "IMG_2835.JPG",
+  "IMG_2837.JPG",
+  "IMG_2840.JPG",
+  "IMG_2841.JPG"
+ ],
+ "brand": "Xiaomi",
+ "model": "Mi 3",
+ "function_state": "dead",
+ "assessment_id": "pricetest-mi3-e2b0e7",
+ "physical": {
+  "source": "live",
+  "model": "gpt-6.1-terra",
+  "device_type": "mobile",
+  "observations": [
+   {
+    "id": "obs-1",
+    "kind": "cosmetic_wear",
+    "part": "Back panel",
+    "description": "Scuffs and fine scratches are visible across the back, especially on the lower half.",
+    "views": [
+     "back"
+    ],
+    "visible_evidence": "Multiple thin linear marks and rubbed-looking patches appear around and below the Mi logo.",
+    "uncertainty": "low",
+    "uncertainty_reason": "The marks are visible, though their exact depth cannot be determined from a photo.",
+    "risk_type": null,
+    "part_category": "back",
+    "severity": 1,
+    "severity_reason": "Matches light scuffs or fine scratches: multiple superficial-looking marks are visible on the lower half of the panel."
+   },
+   {
+    "id": "obs-2",
+    "kind": "cosmetic_wear",
+    "part": "Frame and edges",
+    "description": "Small scuffs and finish wear are visible along the edges.",
+    "views": [
+     "left",
+     "right",
+     "top",
+     "bottom"
+    ],
+    "visible_evidence": "Light-colored marks appear along the side edges and around the top and bottom rims.",
+    "uncertainty": "medium",
+    "uncertainty_reason": "Reflections and some blur in the bottom view make the depth of individual marks difficult to judge.",
+    "risk_type": null,
+    "part_category": "frame",
+    "severity": 1,
+    "severity_reason": "Matches small scuffs or paint wear on edges: several small marks are visible along the rims, without a clearly visible corner dent."
+   },
+   {
+    "id": "obs-3",
+    "kind": "cosmetic_wear",
+    "part": "Front glass",
+    "description": "Faint streak-like marks are visible on the upper-right portion of the front surface.",
+    "views": [
+     "front"
+    ],
+    "visible_evidence": "Several faint curved lines appear against the dark glass, alongside smudges and reflections.",
+    "uncertainty": "high",
+    "uncertainty_reason": "The phone is relatively small in the image; the lines could be surface scratches, smudges or marks on a protector.",
+    "risk_type": null,
+    "part_category": "screen",
+    "severity": null,
+    "severity_reason": "The photo does not show the marks clearly enough to distinguish scratches from smudges or determine their depth."
+   },
+   {
+    "id": "obs-4",
+    "kind": "unassessable",
+    "part": "Screen fine detail and rear camera lens cover",
+    "description": "Fine scratches or small cracks cannot be ruled out.",
+    "views": [
+     "front",
+     "back"
+    ],
+    "visible_evidence": "The dark front surface has reflections, and the rear camera cover is small in the back view.",
+    "uncertainty": "high",
+    "uncertainty_reason": "Image scale and reflections limit inspection of fine detail.",
+    "risk_type": null,
+    "part_category": "other",
+    "severity": null,
+    "severity_reason": "Insufficient detail for a reliable rating."
+   },
+   {
+    "id": "obs-5",
+    "kind": "unassessable",
+    "part": "Port interiors",
+    "description": "The interiors of the bottom connector and top headphone jack cannot be fully assessed.",
+    "views": [
+     "top",
+     "bottom"
+    ],
+    "visible_evidence": "The openings are visible, but their interiors are dark and the bottom view is partly blurry.",
+    "uncertainty": "high",
+    "uncertainty_reason": "The photos do not resolve internal contacts or minor obstructions.",
+    "risk_type": null,
+    "part_category": "ports_buttons",
+    "severity": null,
+    "severity_reason": "Insufficient interior detail for a reliable rating."
+   }
+  ],
+  "unassessable_areas": [
+   "Fine screen and rear camera-cover detail",
+   "Port interiors"
+  ],
+  "identity": {
+   "evidence_strength": "weak",
+   "candidates": [
+    {
+     "brand": "Xiaomi",
+     "model": "Mi 3",
+     "evidence": "Mi logos and the squared body with a top-left rear camera are consistent with a Mi 3, but no readable model number confirms it."
+    }
+   ],
+   "visible_specs": [
+    "Mi logos on front and back",
+    "Single rear camera",
+    "Top headphone jack"
+   ],
+   "notes": "The brand is supported by the logos; the model is a tentative visual identification."
+  },
+  "summary": "The back and frame show cosmetic wear. Faint front-surface marks are uncertain, and fine screen, camera-cover and port-interior details cannot be fully assessed.",
+  "view_check": "slot_assignment_only"
+ },
+ "functional": {
+  "outcomes": [
+   {
+    "check_id": "power_on",
+    "label": "Power on",
+    "status": "fail",
+    "note": "",
+    "accessory_check": null,
+    "level": null,
+    "level_source": null,
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "account_lock",
+    "label": "Account sign-out",
+    "status": "unavailable_power_failed",
+    "note": "",
+    "accessory_check": null,
+    "level": null,
+    "level_source": null,
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "charging",
+    "label": "Charging",
+    "status": "not_answered",
+    "note": "",
+    "accessory_check": null,
+    "level": null,
+    "level_source": null,
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "battery",
+    "label": "Battery",
+    "status": "unavailable_power_failed",
+    "note": "",
+    "accessory_check": null,
+    "level": null,
+    "level_source": null,
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "display",
+    "label": "Display",
+    "status": "unavailable_power_failed",
+    "note": "",
+    "accessory_check": null,
+    "level": null,
+    "level_source": null,
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "touch",
+    "label": "Touch",
+    "status": "unavailable_power_failed",
+    "note": "",
+    "accessory_check": null,
+    "level": null,
+    "level_source": null,
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "sound",
+    "label": "Sound",
+    "status": "unavailable_power_failed",
+    "note": "",
+    "accessory_check": null,
+    "level": null,
+    "level_source": null,
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "microphone_camera",
+    "label": "Microphone and cameras",
+    "status": "unavailable_power_failed",
+    "note": "",
+    "accessory_check": null,
+    "level": null,
+    "level_source": null,
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "ports",
+    "label": "Ports and connections",
+    "status": "unavailable_power_failed",
+    "note": "",
+    "accessory_check": null,
+    "level": null,
+    "level_source": null,
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   }
+  ],
+  "clarifications": [],
+  "conditional_findings": [
+   "Power on failed, but how badly was not given, so the device grade is provisional.",
+   "Charging: unknown (not answered). Treated as unknown, not as working.",
+   "The device did not power on. Causes range from an empty or worn battery to a charger or board fault; this alone does not mean recycling is the best option."
+  ],
+  "complete": false,
+  "blocked_by_safety": false,
+  "disclaimer": "Function results are user-reported, not remotely verified hardware measurements."
+ },
+ "grade": {
+  "grade": {
+   "grade": "D",
+   "meaning": "A level-4 issue, or the device does not power on.",
+   "reasons": [
+    "The device does not power on."
+   ],
+   "provisional": true,
+   "provisional_reasons": [
+    "Front glass could not be rated from the photos.",
+    "How badly power on fails was not given.",
+    "Charging is unknown."
+   ]
+  },
+  "issues": [
+   {
+    "id": "obs-1",
+    "label": "Back panel",
+    "level": 1,
+    "detail": "Light scuffs or fine scratches."
+   },
+   {
+    "id": "obs-2",
+    "label": "Frame and edges",
+    "level": 1,
+    "detail": "Small scuffs or paint wear on edges."
+   },
+   {
+    "id": "obs-3",
+    "label": "Front glass",
+    "level": 2,
+    "detail": "Not rated."
+   },
+   {
+    "id": "check:power_on",
+    "label": "Power on",
+    "level": 2,
+    "detail": "Failed; severity not given."
+   }
+  ]
+ },
+ "price_request": {
+  "device_type": "mobile",
+  "identity": {
+   "status": "confirmed",
+   "brand": "Xiaomi",
+   "model": "Mi 3"
+  },
+  "country": "TH",
+  "area": null,
+  "condition_summary": [
+   "cosmetic_wear: Back panel",
+   "cosmetic_wear: Frame and edges",
+   "cosmetic_wear: Front glass"
+  ],
+  "damaged_parts": [],
+  "failed_checks": [
+   "power_on"
+  ],
+  "accessory_ruled_out": false,
+  "grade": "D",
+  "issues": [
+   {
+    "id": "obs-1",
+    "label": "Back panel",
+    "level": 1,
+    "detail": "Light scuffs or fine scratches."
+   },
+   {
+    "id": "obs-2",
+    "label": "Frame and edges",
+    "level": 1,
+    "detail": "Small scuffs or paint wear on edges."
+   },
+   {
+    "id": "obs-3",
+    "label": "Front glass",
+    "level": 2,
+    "detail": "Not rated."
+   },
+   {
+    "id": "check:power_on",
+    "label": "Power on",
+    "level": 2,
+    "detail": "Failed; severity not given."
+   }
+  ],
+  "measurements": {}
+ },
+ "prices": {
+  "source": "live",
+  "model": "gpt-6.1-terra",
+  "country": "TH",
+  "identity_label": "Xiaomi Mi 3",
+  "status": "complete",
+  "retrieved_at": "2026-12-07T16:47:21.754027Z",
+  "records": [
+   {
+    "price_type": "part_price",
+    "item": "BM31 battery for Xiaomi Mi 3",
+    "amount_min": 726.0,
+    "amount_max": 726.0,
+    "currency": "THB",
+    "market": "TH",
+    "device_state": "not_applicable",
+    "part_quality": "unknown",
+    "scenario_id": "battery",
+    "source_url": "https://thaipick.com/product/shopee/4403489",
+    "source_title": "Xiao Mi New 100 Original 3050mAh BM31 Phone Battery For Xiaomi Mi 3 M3 Mi3 Mobile Phone In Stock Batteries Bateria SAQI",
+    "retrieved_at": "2026-12-07T16:47:21.753705Z",
+    "match_level": "exact",
+    "matching_conditions": "The part listing explicitly names Xiaomi Mi 3 and battery model BM31.",
+    "limitations": "Part only; labor is not included. The page records the price on 2022-12-25, so current price and availability are unverified. The listing claims originality but identifies the brand as jiansu; genuine Xiaomi status is unverified.",
+    "simulated": false,
+    "condition_grade": "unspecified",
+    "applies_to": null
+   }
+  ],
+  "channels": [
+   {
+    "price_type": "asking_price",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "completed_sale",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "buyback_offer",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "part_price",
+    "status": "found",
+    "note": ""
+   },
+   {
+    "price_type": "repair_labor",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "repair_quote",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "deduction",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   }
+  ],
+  "repair_scenarios": [
+   {
+    "id": "battery",
+    "needs": [
+     "Does not power on"
+    ],
+    "title": "Battery replacement",
+    "description": "Replace the battery."
+   },
+   {
+    "id": "charging_port",
+    "needs": [
+     "Does not power on"
+    ],
+    "title": "Charging port repair",
+    "description": "Repair or replace the charging port."
+   },
+   {
+    "id": "board_level",
+    "needs": [
+     "Does not power on"
+    ],
+    "title": "Internal board repair",
+    "description": "Board-level diagnosis and repair by a technician."
+   }
+  ],
+  "issues": [],
+  "dropped_records": 0,
+  "notes": [
+   "The model was user-confirmed but not independently verified; storage and RAM are unknown.",
+   "No verifiable current Thai asking price, grade-D or broken-device buyback offer, issue-specific deduction, or repair quote was found for the Mi 3.",
+   "Battery, charging-port and board-level repairs are possibilities, not diagnoses. The historical battery part price is not a repair quote."
+  ]
+ },
+ "recommendation": {
+  "options": [
+   {
+    "action": "resell_as_is",
+    "title": "Sell it as it is",
+    "summary": "Sell as not working / for parts, stating that it does not power on.",
+    "prerequisites": [
+     "Describe the fault honestly."
+    ],
+    "tradeoffs": [
+     "Lower price than a working device."
+    ],
+    "uncertainty": [
+     "Function not fully checked; outcome depends on actual function.",
+     "Cause of the power failure is unknown."
+    ],
+    "sale_channels": [],
+    "sale_basis": null,
+    "gross_sale": null,
+    "repair_cost": null,
+    "repair_cost_complete": true,
+    "net_proceeds": null,
+    "avoided_cost": null,
+    "financial_status": "insufficient",
+    "financial_note": "No local sale evidence for this condition. Conditional because some functional checks are unknown or unanswered. The estimate assumes the device's condition is as recorded."
+   },
+   {
+    "action": "repair_then_reuse",
+    "title": "Fix it and keep it",
+    "summary": "Repair the identified issues, then keep using the device.",
+    "prerequisites": [
+     "Get a quote for the specific fault before paying for repair.",
+     "Have a technician diagnose the cause; a basic symptom does not identify the failed part."
+    ],
+    "tradeoffs": [
+     "Pays repair cost; extends the device's life."
+    ],
+    "uncertainty": [
+     "Battery replacement: part price only, labor not included — partial cost.",
+     "No price evidence for “Charging port repair” (possible cause of: Does not power on).",
+     "No price evidence for “Internal board repair” (possible cause of: Does not power on).",
+     "Does not power on: cost depends on which of 3 possible causes applies.",
+     "Range covers only the priced combinations of causes; the real cost could be higher.",
+     "Some costs are partial (labor missing), so the repair cost is incomplete.",
+     "Function not fully checked; outcome depends on actual function."
+    ],
+    "sale_channels": [],
+    "sale_basis": null,
+    "gross_sale": null,
+    "repair_cost": {
+     "min": 726.0,
+     "max": 726.0,
+     "currency": "THB"
+    },
+    "repair_cost_complete": false,
+    "net_proceeds": null,
+    "avoided_cost": null,
+    "financial_status": "insufficient",
+    "financial_note": "No sale proceeds. Value is the avoided replacement cost (asking prices) minus the repair cost. The repair cost is incomplete, so this comparison is conditional. A priced repair does not prove the device will work afterwards. Conditional because some functional checks are unknown or unanswered; the cause of “Does not power on” is not confirmed. The estimate assumes the device's condition is as recorded."
+   },
+   {
+    "action": "repair_then_resell",
+    "title": "Fix it, then sell",
+    "summary": "Repair the identified issues, then sell the device.",
+    "prerequisites": [
+     "Get a quote for the specific fault before paying for repair.",
+     "Have a technician diagnose the cause; a basic symptom does not identify the failed part."
+    ],
+    "tradeoffs": [
+     "Repair cost is paid before sale; price is not guaranteed."
+    ],
+    "uncertainty": [
+     "Battery replacement: part price only, labor not included — partial cost.",
+     "No price evidence for “Charging port repair” (possible cause of: Does not power on).",
+     "No price evidence for “Internal board repair” (possible cause of: Does not power on).",
+     "Does not power on: cost depends on which of 3 possible causes applies.",
+     "Range covers only the priced combinations of causes; the real cost could be higher.",
+     "Some costs are partial (labor missing), so the repair cost is incomplete.",
+     "Function not fully checked; outcome depends on actual function."
+    ],
+    "sale_channels": [],
+    "sale_basis": null,
+    "gross_sale": null,
+    "repair_cost": {
+     "min": 726.0,
+     "max": 726.0,
+     "currency": "THB"
+    },
+    "repair_cost_complete": false,
+    "net_proceeds": null,
+    "avoided_cost": null,
+    "financial_status": "insufficient",
+    "financial_note": "Net proceeds = gross sale of a working device minus repair cost. No local sale evidence for this condition. The repair cost is incomplete, so this comparison is conditional. A priced repair does not prove the device will work afterwards. Conditional because some functional checks are unknown or unanswered; the cause of “Does not power on” is not confirmed. The estimate assumes the device's condition is as recorded."
+   }
+  ],
+  "financial_ranking": {
+   "basis": "financial_value",
+   "order": [],
+   "conditional": [],
+   "unranked": [
+    "resell_as_is",
+    "repair_then_resell"
+   ],
+   "explanation": [
+    "Ordered by the midpoint of each net-proceeds range in local currency. Ranges are estimates, not quotes.",
+    "No single sale channel covers all sale options, so they could not be compared on one basis.",
+    "Not ranked (insufficient price data): Sell it as it is, Fix it, then sell.",
+    "Fix it and keep it is not ranked here because it earns no cash. Its value is the avoided cost of buying a similar used device (insufficient data), which only applies if you would otherwise buy one."
+   ],
+   "complete": false
+  },
+  "resource_ranking": {
+   "basis": "resource_use",
+   "order": [
+    "repair_then_reuse",
+    "repair_then_resell",
+    "resell_as_is"
+   ],
+   "conditional": [],
+   "unranked": [],
+   "explanation": [
+    "Ordered by life extension: keeping a device in use comes before repair, resale and then recycling.",
+    "This is a qualitative order. No environmental savings are quantified."
+   ],
+   "complete": true
+  },
+  "safety_constrained": false,
+  "conditional_findings": [
+   "Functional checks are incomplete, so results are conditional on how the device actually works.",
+   "Only cosmetic wear was recorded. Cosmetic wear alone does not call for repair.",
+   "Prices assume the model you selected. It was not verified from the photos."
+  ],
+  "rankings_differ": null,
+  "disclaimers": [
+   "Value ranges are estimates from listed evidence, not guaranteed sale prices or repair quotations.",
+   "Function results are user-reported, not remotely verified.",
+   "Physical findings come from external photos only."
+  ],
+  "disposal_guidance": [
+   "A device that does not work can still be sold: per device for parts (popular models such as recent iPhone or Samsung phones), or by weight as e-waste scrap. Mobile repair shops and e-waste buyers usually pay more than general scrap dealers, so compare offers.",
+   "Do not remove, puncture or bend the battery yourself. Tell the buyer the battery is inside; scrap buyers often deduct its weight or remove it themselves because it needs special handling.",
+   "If you later decide the device has reached end of life, use a certified e-waste collection point or a manufacturer or retailer take-back programme. Do not put it in household waste.",
+   "Back up and erase your data, sign out of accounts and remove SIM or memory cards first where possible."
+  ],
+  "grade": {
+   "grade": "D",
+   "meaning": "A level-4 issue, or the device does not power on.",
+   "reasons": [
+    "The device does not power on."
+   ],
+   "provisional": true,
+   "provisional_reasons": [
+    "Front glass could not be rated from the photos.",
+    "How badly power on fails was not given.",
+    "Charging is unknown."
+   ]
+  },
+  "repair_advice": [
+   {
+    "issue_id": "check:power_on",
+    "target": "Power on",
+    "kind": "function",
+    "level": null,
+    "level_text": "Failed; severity not given.",
+    "priority": 2,
+    "advice": "repair",
+    "reason": "Repair (about THB 726–726) restores a function you need if you keep using the device.",
+    "repair_cost": {
+     "min": 726.0,
+     "max": 726.0,
+     "currency": "THB"
+    },
+    "repair_options": [
+     "Battery replacement: part price only, labor not included — partial cost.",
+     "No price evidence for “Charging port repair” (possible cause of: Does not power on).",
+     "No price evidence for “Internal board repair” (possible cause of: Does not power on).",
+     "Does not power on: cost depends on which of 3 possible causes applies.",
+     "Range covers only the priced combinations of causes; the real cost could be higher.",
+     "Some costs are partial (labor missing), so the repair cost is incomplete."
+    ],
+    "grade_now": "D",
+    "grade_after": "A",
+    "value_now": null,
+    "value_after": null,
+    "value_gain": null
+   },
+   {
+    "issue_id": "obs-1",
+    "target": "Back panel",
+    "kind": "physical",
+    "level": 1,
+    "level_text": "Level 1 (Minor): Light scuffs or fine scratches.",
+    "priority": 3,
+    "advice": "not_needed",
+    "reason": "Minor (level 1): it does not change the grade, so repairing it rarely pays off.",
+    "repair_cost": null,
+    "repair_options": [],
+    "grade_now": "D",
+    "grade_after": "D",
+    "value_now": null,
+    "value_after": null,
+    "value_gain": null
+   },
+   {
+    "issue_id": "obs-2",
+    "target": "Frame and edges",
+    "kind": "physical",
+    "level": 1,
+    "level_text": "Level 1 (Minor): Small scuffs or paint wear on edges.",
+    "priority": 3,
+    "advice": "not_needed",
+    "reason": "Minor (level 1): it does not change the grade, so repairing it rarely pays off.",
+    "repair_cost": null,
+    "repair_options": [],
+    "grade_now": "D",
+    "grade_after": "D",
+    "value_now": null,
+    "value_after": null,
+    "value_gain": null
+   }
+  ]
+ }
+}

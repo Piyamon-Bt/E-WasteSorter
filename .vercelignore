@@ -1,0 +1,15 @@
+# Never upload secrets or local data to Vercel (matters for `vercel` CLI deploys from this folder).
+.env
+**/.env
+**/.env.*
+backend/data/
+backend/.venv/
+ml/.venv/
+ml/test_photos/
+ml/data/
+dataset/
+testing/
+frontend/node_modules/
+# Too large for a Vercel function; the demo runs without them.
+backend/models/device_detector.onnx
+backend/models/text/

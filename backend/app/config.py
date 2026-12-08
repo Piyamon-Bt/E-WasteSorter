@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -15,6 +15,9 @@ class Settings(BaseSettings):
 
     # Mode: "mock" never calls a paid API. "live" uses the real providers.
     app_mode: Literal["mock", "live"] = "mock"
+    # Public demo (e.g. the Vercel deployment): always mock, and provider keys are ignored even if set,
+    # so no visitor can ever trigger a paid call. The local models (sharpness etc.) still run.
+    demo_mode: bool = False
 
     # Provider credentials (backend only, never sent to the browser).
     openai_api_key: str = ""
@@ -63,6 +66,14 @@ class Settings(BaseSettings):
     @classmethod
     def _relative_to_backend(cls, value: Path) -> Path:
         return value if value.is_absolute() else BACKEND_DIR / value
+
+    @model_validator(mode="after")
+    def _lock_demo(self) -> "Settings":
+        if self.demo_mode:
+            self.app_mode = "mock"
+            self.openai_api_key = ""
+            self.google_maps_api_key = ""
+        return self
 
     @property
     def frontend_origins(self) -> list[str]:

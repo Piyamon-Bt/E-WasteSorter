@@ -16,6 +16,7 @@ def health():
     return {
         "status": "ok",
         "mode": s.app_mode,
+        "demo": s.demo_mode,
         "openai": {
             "key_configured": bool(s.openai_api_key),
             "model": s.openai_model,

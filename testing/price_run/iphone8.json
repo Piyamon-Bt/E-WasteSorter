@@ -1,0 +1,520 @@
+{
+ "id": "iphone8",
+ "folder": "iphone8",
+ "photos": [
+  "IMG_2774.JPG",
+  "IMG_2776.JPG",
+  "IMG_2777.JPG",
+  "IMG_2779.JPG",
+  "IMG_2781.JPG",
+  "IMG_2784.JPG"
+ ],
+ "brand": "Apple",
+ "model": "iPhone 8",
+ "function_state": "all",
+ "assessment_id": "pricetest-iphone8-90bdc0",
+ "physical": {
+  "source": "live",
+  "model": "gpt-6.1-terra",
+  "device_type": "mobile",
+  "observations": [
+   {
+    "id": "obs-1",
+    "kind": "cosmetic_wear",
+    "part": "Back surface or back protector",
+    "description": "Scattered fine marks and scuffs are visible on the back surface.",
+    "views": [
+     "back"
+    ],
+    "visible_evidence": "Several short, faint marks appear around the middle and lower back, within the outline of a protective layer.",
+    "uncertainty": "medium",
+    "uncertainty_reason": "Some specks may be dust, and the marks may be on the protector rather than the back panel.",
+    "risk_type": null,
+    "part_category": "back",
+    "severity": 1,
+    "severity_reason": "Matches light scuffs or fine scratches: several small, superficial-looking marks are visible across the back."
+   },
+   {
+    "id": "obs-2",
+    "kind": "cosmetic_wear",
+    "part": "Top edge of frame",
+    "description": "Light scuffing is visible along the top edge.",
+    "views": [
+     "right"
+    ],
+    "visible_evidence": "A cluster of faint pale marks appears near the middle of the rounded edge.",
+    "uncertainty": "medium",
+    "uncertainty_reason": "Some marks may be surface residue; the photo labelled right shows the top edge.",
+    "risk_type": null,
+    "part_category": "frame",
+    "severity": 1,
+    "severity_reason": "Matches small scuffs or paint wear on edges: faint marks are confined to a small area of the top edge."
+   },
+   {
+    "id": "obs-3",
+    "kind": "cosmetic_wear",
+    "part": "Bottom speaker or microphone openings",
+    "description": "Light residue is visible in several bottom openings.",
+    "views": [
+     "bottom"
+    ],
+    "visible_evidence": "Pale material is visible inside several grille holes on both sides of the charging port.",
+    "uncertainty": "medium",
+    "uncertainty_reason": "The pale material could partly be the underlying grille mesh; the interiors are not fully visible.",
+    "risk_type": null,
+    "part_category": "ports_buttons",
+    "severity": 1,
+    "severity_reason": "Matches light wear or dirt around a port or button: small amounts of apparent residue are visible in several grille holes."
+   },
+   {
+    "id": "obs-4",
+    "kind": "unassessable",
+    "part": "Screen surface",
+    "description": "Fine screen wear cannot be reliably distinguished from dust, reflections and marks on the apparent screen protector.",
+    "views": [
+     "front"
+    ],
+    "visible_evidence": "The powered-off front has scattered specks, reflections and a visible protector outline.",
+    "uncertainty": "high",
+    "uncertainty_reason": "The photo does not clearly show whether the small marks are scratches or surface debris.",
+    "risk_type": null,
+    "part_category": "screen",
+    "severity": null,
+    "severity_reason": "A wear level cannot be chosen reliably because reflections and surface debris obscure fine detail."
+   },
+   {
+    "id": "obs-5",
+    "kind": "unassessable",
+    "part": "Charging port interior",
+    "description": "The interior of the charging port cannot be fully inspected.",
+    "views": [
+     "bottom"
+    ],
+    "visible_evidence": "The port opening is visible, but its interior is dark.",
+    "uncertainty": "high",
+    "uncertainty_reason": "The photo does not resolve the contacts or the full depth of the port.",
+    "risk_type": null,
+    "part_category": "ports_buttons",
+    "severity": null,
+    "severity_reason": "The dark interior does not provide enough detail to choose a level."
+   }
+  ],
+  "unassessable_areas": [
+   "Fine wear on the screen beneath the apparent protector",
+   "Charging port interior",
+   "Areas hidden beneath the apparent back protector"
+  ],
+  "identity": {
+   "evidence_strength": "moderate",
+   "candidates": [
+    {
+     "brand": "Apple",
+     "model": "iPhone 8",
+     "evidence": "Apple logo and iPhone text, single rear camera, glass-looking back and home-button front are consistent with an iPhone 8."
+    }
+   ],
+   "visible_specs": [
+    "Apple logo and iPhone text",
+    "Single rear camera",
+    "Circular home button"
+   ],
+   "notes": "No model number is visible; similar iPhone models share parts of this design."
+  },
+  "summary": "Light marks are visible on the back surface and top edge, with possible residue in the bottom grille openings. Protectors, reflections and a dark port interior limit assessment.",
+  "view_check": "slot_assignment_only"
+ },
+ "functional": {
+  "outcomes": [
+   {
+    "check_id": "power_on",
+    "label": "Power on",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "account_lock",
+    "label": "Account sign-out",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "charging",
+    "label": "Charging",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "battery",
+    "label": "Battery",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "display",
+    "label": "Display",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "touch",
+    "label": "Touch",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "sound",
+    "label": "Sound",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "microphone_camera",
+    "label": "Microphone and cameras",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "ports",
+    "label": "Ports and connections",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   }
+  ],
+  "clarifications": [],
+  "conditional_findings": [],
+  "complete": true,
+  "blocked_by_safety": false,
+  "disclaimer": "Function results are user-reported, not remotely verified hardware measurements."
+ },
+ "grade": {
+  "grade": {
+   "grade": "A",
+   "meaning": "Every issue is at level 1 or below.",
+   "reasons": [
+    "Every recorded issue is at level 1 or below."
+   ],
+   "provisional": false,
+   "provisional_reasons": []
+  },
+  "issues": [
+   {
+    "id": "obs-1",
+    "label": "Back surface or back protector",
+    "level": 1,
+    "detail": "Light scuffs or fine scratches."
+   },
+   {
+    "id": "obs-2",
+    "label": "Top edge of frame",
+    "level": 1,
+    "detail": "Small scuffs or paint wear on edges."
+   },
+   {
+    "id": "obs-3",
+    "label": "Bottom speaker or microphone openings",
+    "level": 1,
+    "detail": "Light wear or dirt around a port or button."
+   }
+  ]
+ },
+ "price_request": {
+  "device_type": "mobile",
+  "identity": {
+   "status": "confirmed",
+   "brand": "Apple",
+   "model": "iPhone 8"
+  },
+  "country": "TH",
+  "area": null,
+  "condition_summary": [
+   "cosmetic_wear: Back surface or back protector",
+   "cosmetic_wear: Top edge of frame",
+   "cosmetic_wear: Bottom speaker or microphone openings"
+  ],
+  "damaged_parts": [],
+  "failed_checks": [],
+  "accessory_ruled_out": false,
+  "grade": "A",
+  "issues": [
+   {
+    "id": "obs-1",
+    "label": "Back surface or back protector",
+    "level": 1,
+    "detail": "Light scuffs or fine scratches."
+   },
+   {
+    "id": "obs-2",
+    "label": "Top edge of frame",
+    "level": 1,
+    "detail": "Small scuffs or paint wear on edges."
+   },
+   {
+    "id": "obs-3",
+    "label": "Bottom speaker or microphone openings",
+    "level": 1,
+    "detail": "Light wear or dirt around a port or button."
+   }
+  ],
+  "measurements": {}
+ },
+ "prices": {
+  "source": "live",
+  "model": "gpt-6.1-terra",
+  "country": "TH",
+  "identity_label": "Apple iPhone 8",
+  "status": "insufficient_data",
+  "retrieved_at": "2026-12-07T16:43:08.167419Z",
+  "records": [],
+  "channels": [
+   {
+    "price_type": "asking_price",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "completed_sale",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "buyback_offer",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "part_price",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "repair_labor",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "repair_quote",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "deduction",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   }
+  ],
+  "repair_scenarios": [],
+  "issues": [],
+  "dropped_records": 1,
+  "notes": [
+   "The model was user-confirmed but not independently verified; storage and RAM were not provided.",
+   "No published buyback amount for an iPhone 8 or itemized deductions for obs-1, obs-2 or obs-3 were found. BKK APPLE says its iPhone 8 buyback price is awaiting announcement:",
+   "No repair scenarios were supplied, so no repair prices are included.",
+   "1 result(s) were discarded because their source was not a cited page, or their market or currency did not match the selected country.",
+   "No local price evidence found. Prices from other countries are not substituted."
+  ]
+ },
+ "recommendation": {
+  "options": [
+   {
+    "action": "reuse",
+    "title": "Keep using it",
+    "summary": "Keep using the device as it is.",
+    "prerequisites": [],
+    "tradeoffs": [
+     "No cash income; avoids buying a replacement."
+    ],
+    "uncertainty": [],
+    "sale_channels": [],
+    "sale_basis": null,
+    "gross_sale": null,
+    "repair_cost": null,
+    "repair_cost_complete": true,
+    "net_proceeds": null,
+    "avoided_cost": null,
+    "financial_status": "insufficient",
+    "financial_note": "Reuse earns no sale proceeds. The value shown is the avoided cost of buying a similar used device, based on asking prices, not income."
+   },
+   {
+    "action": "resell_as_is",
+    "title": "Sell it as it is",
+    "summary": "Sell the device in its current condition with an honest description.",
+    "prerequisites": [
+     "Back up, sign out of iCloud / Google / Samsung (turn off Find My), then factory reset and remove SIM and memory cards. A device still locked to an account sells only for parts."
+    ],
+    "tradeoffs": [
+     "Buyer takes on any repair."
+    ],
+    "uncertainty": [],
+    "sale_channels": [],
+    "sale_basis": null,
+    "gross_sale": null,
+    "repair_cost": null,
+    "repair_cost_complete": true,
+    "net_proceeds": null,
+    "avoided_cost": null,
+    "financial_status": "insufficient",
+    "financial_note": "No local sale evidence for this condition."
+   }
+  ],
+  "financial_ranking": {
+   "basis": "financial_value",
+   "order": [],
+   "conditional": [],
+   "unranked": [
+    "resell_as_is"
+   ],
+   "explanation": [
+    "Ordered by the midpoint of each net-proceeds range in local currency. Ranges are estimates, not quotes.",
+    "No single sale channel covers all sale options, so they could not be compared on one basis.",
+    "Not ranked (insufficient price data): Sell it as it is.",
+    "Keep using it is not ranked here because it earns no cash. Its value is the avoided cost of buying a similar used device (insufficient data), which only applies if you would otherwise buy one."
+   ],
+   "complete": false
+  },
+  "resource_ranking": {
+   "basis": "resource_use",
+   "order": [
+    "reuse",
+    "resell_as_is"
+   ],
+   "conditional": [],
+   "unranked": [],
+   "explanation": [
+    "Ordered by life extension: keeping a device in use comes before repair, resale and then recycling.",
+    "This is a qualitative order. No environmental savings are quantified."
+   ],
+   "complete": true
+  },
+  "safety_constrained": false,
+  "conditional_findings": [
+   "Only cosmetic wear was recorded. Cosmetic wear alone does not call for repair.",
+   "Prices assume the model you selected. It was not verified from the photos."
+  ],
+  "rankings_differ": null,
+  "disclaimers": [
+   "Value ranges are estimates from listed evidence, not guaranteed sale prices or repair quotations.",
+   "Function results are user-reported, not remotely verified.",
+   "Physical findings come from external photos only."
+  ],
+  "disposal_guidance": [
+   "If you later decide the device has reached end of life, use a certified e-waste collection point or a manufacturer or retailer take-back programme. Do not put it in household waste.",
+   "Back up and erase your data, sign out of accounts and remove SIM or memory cards first where possible."
+  ],
+  "grade": {
+   "grade": "A",
+   "meaning": "Every issue is at level 1 or below.",
+   "reasons": [
+    "Every recorded issue is at level 1 or below."
+   ],
+   "provisional": false,
+   "provisional_reasons": []
+  },
+  "repair_advice": [
+   {
+    "issue_id": "obs-1",
+    "target": "Back surface or back protector",
+    "kind": "physical",
+    "level": 1,
+    "level_text": "Level 1 (Minor): Light scuffs or fine scratches.",
+    "priority": 3,
+    "advice": "not_needed",
+    "reason": "Minor (level 1): it does not change the grade, so repairing it rarely pays off.",
+    "repair_cost": null,
+    "repair_options": [],
+    "grade_now": "A",
+    "grade_after": "A",
+    "value_now": null,
+    "value_after": null,
+    "value_gain": null
+   },
+   {
+    "issue_id": "obs-2",
+    "target": "Top edge of frame",
+    "kind": "physical",
+    "level": 1,
+    "level_text": "Level 1 (Minor): Small scuffs or paint wear on edges.",
+    "priority": 3,
+    "advice": "not_needed",
+    "reason": "Minor (level 1): it does not change the grade, so repairing it rarely pays off.",
+    "repair_cost": null,
+    "repair_options": [],
+    "grade_now": "A",
+    "grade_after": "A",
+    "value_now": null,
+    "value_after": null,
+    "value_gain": null
+   },
+   {
+    "issue_id": "obs-3",
+    "target": "Bottom speaker or microphone openings",
+    "kind": "physical",
+    "level": 1,
+    "level_text": "Level 1 (Minor): Light wear or dirt around a port or button.",
+    "priority": 3,
+    "advice": "not_needed",
+    "reason": "Minor (level 1): it does not change the grade, so repairing it rarely pays off.",
+    "repair_cost": null,
+    "repair_options": [],
+    "grade_now": "A",
+    "grade_after": "A",
+    "value_now": null,
+    "value_after": null,
+    "value_gain": null
+   }
+  ]
+ }
+}

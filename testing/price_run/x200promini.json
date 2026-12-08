@@ -1,0 +1,516 @@
+{
+ "id": "x200promini",
+ "folder": "Vivo x200 Pro mini",
+ "photos": [
+  "IMG_2860.JPG",
+  "IMG_2861.JPG",
+  "IMG_2862.JPG",
+  "IMG_2863 2.JPG",
+  "IMG_2864.JPG",
+  "IMG_2865.JPG"
+ ],
+ "brand": "vivo",
+ "model": "X200 Pro mini",
+ "function_state": "all",
+ "assessment_id": "pricetest-x200promini-e111e3",
+ "physical": {
+  "source": "live",
+  "model": "gpt-6.1-terra",
+  "device_type": "mobile",
+  "observations": [
+   {
+    "id": "obs-1",
+    "kind": "cosmetic_wear",
+    "part": "Top and bottom frame edges",
+    "description": "Small surface marks are visible on the frame edges.",
+    "views": [
+     "top",
+     "bottom"
+    ],
+    "visible_evidence": "A few tiny light marks and a faint curved line appear on the top edge; slight scuffing is visible along the bottom edge.",
+    "uncertainty": "medium",
+    "uncertainty_reason": "Some small spots may be dust or reflections rather than permanent wear.",
+    "risk_type": null,
+    "part_category": "frame",
+    "severity": 1,
+    "severity_reason": "Matches the small scuffs or paint wear anchor: a few small marks on the top and bottom edges, with no clear deformation."
+   },
+   {
+    "id": "obs-2",
+    "kind": "unassessable",
+    "part": "Screen surface",
+    "description": "Fine scratches cannot be reliably distinguished from surface residue and reflections.",
+    "views": [
+     "front",
+     "bottom"
+    ],
+    "visible_evidence": "The dark screen shows smudges, scattered specks and strong reflections.",
+    "uncertainty": "high",
+    "uncertainty_reason": "Glare and residue obscure fine surface detail; the photos do not establish whether every mark is on the glass or a protector.",
+    "risk_type": null,
+    "part_category": "screen",
+    "severity": null,
+    "severity_reason": "The surface cannot be assessed reliably enough to choose a severity level."
+   },
+   {
+    "id": "obs-3",
+    "kind": "unassessable",
+    "part": "Charging port interior",
+    "description": "The interior of the charging port is not fully visible.",
+    "views": [
+     "bottom"
+    ],
+    "visible_evidence": "The port opening is visible, but its interior is dark.",
+    "uncertainty": "high",
+    "uncertainty_reason": "The photo does not resolve the internal contacts or the full depth of the port.",
+    "risk_type": null,
+    "part_category": "ports_buttons",
+    "severity": null,
+    "severity_reason": "The port interior is too dark to assess."
+   }
+  ],
+  "unassessable_areas": [
+   "Fine screen-surface condition beneath reflections and residue",
+   "Charging port interior"
+  ],
+  "identity": {
+   "evidence_strength": "strong",
+   "candidates": [
+    {
+     "brand": "vivo",
+     "model": null,
+     "evidence": "The vivo logo is visible on the back. No model number is visible."
+    }
+   ],
+   "visible_specs": [
+    "ZEISS-branded circular rear camera module",
+    "Centered front camera opening",
+    "USB-C-shaped port"
+   ],
+   "notes": "The brand is clear, but the exact model cannot be established from a visible model label."
+  },
+  "summary": "Minor apparent edge wear is visible. Screen reflections and residue limit assessment of fine scratches; the charging port interior is not clearly visible.",
+  "view_check": "slot_assignment_only"
+ },
+ "functional": {
+  "outcomes": [
+   {
+    "check_id": "power_on",
+    "label": "Power on",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "account_lock",
+    "label": "Account sign-out",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "charging",
+    "label": "Charging",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "battery",
+    "label": "Battery",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "display",
+    "label": "Display",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "touch",
+    "label": "Touch",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "sound",
+    "label": "Sound",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "microphone_camera",
+    "label": "Microphone and cameras",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   },
+   {
+    "check_id": "ports",
+    "label": "Ports and connections",
+    "status": "pass",
+    "note": "",
+    "accessory_check": null,
+    "level": 0,
+    "level_source": "user",
+    "level_note": "",
+    "measurements": {},
+    "details": []
+   }
+  ],
+  "clarifications": [],
+  "conditional_findings": [],
+  "complete": true,
+  "blocked_by_safety": false,
+  "disclaimer": "Function results are user-reported, not remotely verified hardware measurements."
+ },
+ "grade": {
+  "grade": {
+   "grade": "A",
+   "meaning": "Every issue is at level 1 or below.",
+   "reasons": [
+    "Every recorded issue is at level 1 or below."
+   ],
+   "provisional": false,
+   "provisional_reasons": []
+  },
+  "issues": [
+   {
+    "id": "obs-1",
+    "label": "Top and bottom frame edges",
+    "level": 1,
+    "detail": "Small scuffs or paint wear on edges."
+   }
+  ]
+ },
+ "price_request": {
+  "device_type": "mobile",
+  "identity": {
+   "status": "confirmed",
+   "brand": "vivo",
+   "model": "X200 Pro mini"
+  },
+  "country": "TH",
+  "area": null,
+  "condition_summary": [
+   "cosmetic_wear: Top and bottom frame edges"
+  ],
+  "damaged_parts": [],
+  "failed_checks": [],
+  "accessory_ruled_out": false,
+  "grade": "A",
+  "issues": [
+   {
+    "id": "obs-1",
+    "label": "Top and bottom frame edges",
+    "level": 1,
+    "detail": "Small scuffs or paint wear on edges."
+   }
+  ],
+  "measurements": {}
+ },
+ "prices": {
+  "source": "live",
+  "model": "gpt-6.1-terra",
+  "country": "TH",
+  "identity_label": "vivo X200 Pro mini",
+  "status": "complete",
+  "retrieved_at": "2026-12-07T16:50:54.233645Z",
+  "records": [
+   {
+    "price_type": "buyback_offer",
+    "item": "vivo X200 Pro mini 256GB",
+    "amount_min": 8000.0,
+    "amount_max": 8000.0,
+    "currency": "THB",
+    "market": "TH",
+    "device_state": "working",
+    "part_quality": "not_applicable",
+    "scenario_id": null,
+    "source_url": "https://instore.studio7thailand.com/trade-in/",
+    "source_title": "Studio7 trade-in price list",
+    "retrieved_at": "2026-12-07T16:50:54.233229Z",
+    "match_level": "close",
+    "matching_conditions": "Studio7 lists this model and capacity at Grade A.",
+    "limitations": "The user's storage and RAM are unknown. Trade-in value is subject to the shop's assessment and is offered as a discount on a new purchase.",
+    "simulated": false,
+    "condition_grade": "A",
+    "applies_to": null
+   },
+   {
+    "price_type": "buyback_offer",
+    "item": "vivo X200 Pro mini 512GB",
+    "amount_min": 9000.0,
+    "amount_max": 9000.0,
+    "currency": "THB",
+    "market": "TH",
+    "device_state": "working",
+    "part_quality": "not_applicable",
+    "scenario_id": null,
+    "source_url": "https://instore.studio7thailand.com/trade-in/",
+    "source_title": "Studio7 trade-in price list",
+    "retrieved_at": "2026-12-07T16:50:54.233229Z",
+    "match_level": "close",
+    "matching_conditions": "Studio7 lists this model and capacity at Grade A.",
+    "limitations": "The user's storage and RAM are unknown. Trade-in value is subject to the shop's assessment and is offered as a discount on a new purchase.",
+    "simulated": false,
+    "condition_grade": "A",
+    "applies_to": null
+   },
+   {
+    "price_type": "buyback_offer",
+    "item": "vivo X200 Pro mini 1TB",
+    "amount_min": 10000.0,
+    "amount_max": 10000.0,
+    "currency": "THB",
+    "market": "TH",
+    "device_state": "working",
+    "part_quality": "not_applicable",
+    "scenario_id": null,
+    "source_url": "https://instore.studio7thailand.com/trade-in/",
+    "source_title": "Studio7 trade-in price list",
+    "retrieved_at": "2026-12-07T16:50:54.233229Z",
+    "match_level": "close",
+    "matching_conditions": "Studio7 lists this model and capacity at Grade A.",
+    "limitations": "The user's storage and RAM are unknown. Trade-in value is subject to the shop's assessment and is offered as a discount on a new purchase.",
+    "simulated": false,
+    "condition_grade": "A",
+    "applies_to": null
+   }
+  ],
+  "channels": [
+   {
+    "price_type": "asking_price",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "completed_sale",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "buyback_offer",
+    "status": "found",
+    "note": ""
+   },
+   {
+    "price_type": "part_price",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "repair_labor",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "repair_quote",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   },
+   {
+    "price_type": "deduction",
+    "status": "insufficient_data",
+    "note": "No local evidence found for this price type."
+   }
+  ],
+  "repair_scenarios": [],
+  "issues": [],
+  "dropped_records": 0,
+  "notes": [
+   "The listed capacities are separate alternatives; the device's capacity has not been verified.",
+   "Studio7's Grade A is the shop's grade and may not match the brief's grading system.",
+   "No shop-published deduction specific to the reported frame-edge scuffs or paint wear was found."
+  ]
+ },
+ "recommendation": {
+  "options": [
+   {
+    "action": "reuse",
+    "title": "Keep using it",
+    "summary": "Keep using the device as it is.",
+    "prerequisites": [],
+    "tradeoffs": [
+     "No cash income; avoids buying a replacement."
+    ],
+    "uncertainty": [],
+    "sale_channels": [],
+    "sale_basis": null,
+    "gross_sale": null,
+    "repair_cost": null,
+    "repair_cost_complete": true,
+    "net_proceeds": null,
+    "avoided_cost": null,
+    "financial_status": "insufficient",
+    "financial_note": "Reuse earns no sale proceeds. The value shown is the avoided cost of buying a similar used device, based on asking prices, not income."
+   },
+   {
+    "action": "resell_as_is",
+    "title": "Sell it as it is",
+    "summary": "Sell the device in its current condition with an honest description.",
+    "prerequisites": [
+     "Back up, sign out of iCloud / Google / Samsung (turn off Find My), then factory reset and remove SIM and memory cards. A device still locked to an account sells only for parts."
+    ],
+    "tradeoffs": [
+     "Buyer takes on any repair."
+    ],
+    "uncertainty": [],
+    "sale_channels": [
+     {
+      "price_type": "buyback_offer",
+      "device_state": "grade A",
+      "range": {
+       "min": 8000.0,
+       "max": 10000.0,
+       "currency": "THB"
+      },
+      "records": 3,
+      "used_for_calculation": true,
+      "note": "Prices the sources give for grade A devices."
+     }
+    ],
+    "sale_basis": "buyback_offer",
+    "gross_sale": {
+     "min": 8000.0,
+     "max": 10000.0,
+     "currency": "THB"
+    },
+    "repair_cost": null,
+    "repair_cost_complete": true,
+    "net_proceeds": {
+     "min": 8000.0,
+     "max": 10000.0,
+     "currency": "THB"
+    },
+    "avoided_cost": null,
+    "financial_status": "complete",
+    "financial_note": "Gross sale uses buyback offers (3 record(s)); other channels are shown separately, not averaged. Selling fees are not included."
+   }
+  ],
+  "financial_ranking": {
+   "basis": "financial_value",
+   "order": [
+    "resell_as_is"
+   ],
+   "conditional": [],
+   "unranked": [],
+   "explanation": [
+    "Ordered by the midpoint of each net-proceeds range in local currency. Ranges are estimates, not quotes.",
+    "Sale options are compared on buyback offers, the most reliable channel available for all of them.",
+    "Keep using it is not ranked here because it earns no cash. Its value is the avoided cost of buying a similar used device (insufficient data), which only applies if you would otherwise buy one."
+   ],
+   "complete": true
+  },
+  "resource_ranking": {
+   "basis": "resource_use",
+   "order": [
+    "reuse",
+    "resell_as_is"
+   ],
+   "conditional": [],
+   "unranked": [],
+   "explanation": [
+    "Ordered by life extension: keeping a device in use comes before repair, resale and then recycling.",
+    "This is a qualitative order. No environmental savings are quantified."
+   ],
+   "complete": true
+  },
+  "safety_constrained": false,
+  "conditional_findings": [
+   "Only cosmetic wear was recorded. Cosmetic wear alone does not call for repair.",
+   "Prices assume the model you selected. It was not verified from the photos."
+  ],
+  "rankings_differ": "The rankings differ: Sell it as it is scores best on available price evidence, while Keep using it extends the device's life the most. There is no universal weighting between money and resource use; choose what matters to you.",
+  "disclaimers": [
+   "Value ranges are estimates from listed evidence, not guaranteed sale prices or repair quotations.",
+   "Function results are user-reported, not remotely verified.",
+   "Physical findings come from external photos only."
+  ],
+  "disposal_guidance": [
+   "If you later decide the device has reached end of life, use a certified e-waste collection point or a manufacturer or retailer take-back programme. Do not put it in household waste.",
+   "Back up and erase your data, sign out of accounts and remove SIM or memory cards first where possible."
+  ],
+  "grade": {
+   "grade": "A",
+   "meaning": "Every issue is at level 1 or below.",
+   "reasons": [
+    "Every recorded issue is at level 1 or below."
+   ],
+   "provisional": false,
+   "provisional_reasons": []
+  },
+  "repair_advice": [
+   {
+    "issue_id": "obs-1",
+    "target": "Top and bottom frame edges",
+    "kind": "physical",
+    "level": 1,
+    "level_text": "Level 1 (Minor): Small scuffs or paint wear on edges.",
+    "priority": 3,
+    "advice": "not_needed",
+    "reason": "Minor (level 1): it does not change the grade, so repairing it rarely pays off.",
+    "repair_cost": null,
+    "repair_options": [],
+    "grade_now": "A",
+    "grade_after": "A",
+    "value_now": {
+     "min": 8000.0,
+     "max": 10000.0,
+     "currency": "THB"
+    },
+    "value_after": {
+     "min": 8000.0,
+     "max": 10000.0,
+     "currency": "THB"
+    },
+    "value_gain": null
+   }
+  ]
+ }
+}

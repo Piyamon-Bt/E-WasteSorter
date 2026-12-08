@@ -2,7 +2,9 @@ import { ArrowRight } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useBackend } from '../../state/Backend'
 import { useNavigation } from '../../state/Navigation'
+import { DEMO } from '../../lib/demo'
 import { Button } from '../ui/Button'
+import { DemoNotice } from './DemoNotice'
 
 const HERO_IMAGE = '/assets/images/home-hero.webp'
 
@@ -17,7 +19,7 @@ const STEPS = ['Photograph your device', 'Run simple checks', 'Compare reuse, re
  */
 export function HomeHero() {
   const { goToSection } = useNavigation()
-  const { status, isMock } = useBackend()
+  const { status, isMock, health } = useBackend()
   const ref = useRef<HTMLElement>(null)
   const [offset, setOffset] = useState(0)
 
@@ -71,6 +73,7 @@ export function HomeHero() {
             </li>
           ))}
         </ol>
+        {(DEMO || health?.demo) && <DemoNotice />}
         <Button className="mt-6 px-7" onClick={() => goToSection('device')}>
           Start assessment <ArrowRight aria-hidden className="size-4" />
         </Button>

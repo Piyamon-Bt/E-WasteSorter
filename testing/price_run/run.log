@@ -1,0 +1,11 @@
+INFO:app.main:E-waste Sorter backend started in live mode
+iphone8plus grade A prices complete 6 records
+iphone8 grade A prices insufficient_data 0 records
+iphone4s grade A prices insufficient_data 0 records
+fold5 grade A prices complete 8 records
+mi9 grade D prices complete 2 records
+mi3 grade D prices complete 1 records
+p30pro grade D prices complete 3 records
+n8 grade D prices insufficient_data 0 records
+x200promini grade A prices complete 3 records
+usage: {'project_budget_thb': 400.0, 'prior_spend_thb': 0.0, 'estimated_spent_thb': 140.12, 'remaining_thb': 259.88, 'ledger_entries': 115, 'usd_to_thb_assumption': 35.0, 'note': 'Estimates from configured pricing, not billed amounts. Usage outside this app is unknown unless entered as PRIOR_SPEND_THB. Check your provider billing pages.'}
