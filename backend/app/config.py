@@ -59,7 +59,8 @@ class Settings(BaseSettings):
     places_include_contact_fields: bool = True  # phone/website => Enterprise SKU
     places_pro_usd_per_1k: float = 32.00
     places_enterprise_usd_per_1k: float = 35.00
-    services_radius_km: float = 10.0  # with a pin: only shops this close, nearest first
+    # With a pin: only shops within the first radius, nearest first; if a need finds none, try the next.
+    services_radius_steps_km: list[float] = [10.0, 25.0, 50.0]
 
     usage_ledger_path: Path = BACKEND_DIR / "data" / "usage_ledger.jsonl"
 

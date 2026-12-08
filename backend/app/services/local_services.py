@@ -60,8 +60,8 @@ def find(settings: Settings, assessment_id: str, req: ServicesRequest, scenario:
     services: list[LocalService] = []
     issues = []
     dropped = 0
-    too_far = 0
-    radius = settings.services_radius_km
+    radii = settings.services_radius_steps_km if has_coords else [None]
+    widened: list[str] = []
     seen: set[str] = set()
     for category in req.needs:
         if req.country == "TH":
@@ -71,65 +71,87 @@ def find(settings: Settings, assessment_id: str, req: ServicesRequest, scenario:
         # With a pin the search is already around it; adding the area name would pull results elsewhere.
         if req.area and not has_coords:
             query += f" {'ใน' if req.country == 'TH' else 'in'} {req.area}"
-        try:
-            places = provider.text_search(
-                assessment_id, query, req.country, req.latitude, req.longitude, radius_km=radius,
-                page_size=PAGE_SIZE_WITH_PIN if has_coords else SHOWN_PER_CATEGORY,
-            )
-        except ProviderError as exc:
-            issues.append(exc.to_issue(f"services_{category}"))
-            if exc.code in ("budget_limit", "auth", "quota"):
-                break
-            continue
+        stop = False
         found: list[LocalService] = []
-        for place in places:
-            pid = place.get("id")
-            if pid in seen:
-                continue
-            country = google_places_provider.place_country(place)
-            if country and country != req.country:
-                dropped += 1  # location bias is not a strict country filter
-                continue
-            loc = place.get("location") or {}
-            distance = None
-            if has_coords and "latitude" in loc and "longitude" in loc:
-                exact = mock_provider.haversine_km(req.latitude, req.longitude, loc["latitude"], loc["longitude"])
-                if exact > radius:  # the search box's corners reach past the radius
-                    too_far += 1
-                    continue
-                distance = round(exact, 1)
-            found.append(LocalService(
-                name=(place.get("displayName") or {}).get("text", "Unnamed place"),
-                category=category,
-                address=place.get("formattedAddress"),
-                phone=place.get("nationalPhoneNumber"),
-                website=place.get("websiteUri"),
-                maps_url=place.get("googleMapsUri"),
-                place_id=pid,
-                business_status=place.get("businessStatus"),
-                distance_km=distance,
-                distance_kind="straight_line" if distance is not None else None,
-                relevance=RELEVANCE[category].format(device=device),
-                simulated=False,
-            ))
-        if has_coords:
-            found.sort(key=lambda svc: svc.distance_km if svc.distance_km is not None else float("inf"))
+        for step, radius in enumerate(radii):
+            try:
+                places = provider.text_search(
+                    assessment_id, query, req.country, req.latitude, req.longitude,
+                    page_size=PAGE_SIZE_WITH_PIN if has_coords else SHOWN_PER_CATEGORY,
+                    **({"radius_km": radius} if radius else {}),
+                )
+            except ProviderError as exc:
+                issues.append(exc.to_issue(f"services_{category}"))
+                stop = exc.code in ("budget_limit", "auth", "quota")
+                break
+            found, n_foreign = _to_services(places, req, category, device, radius, seen)
+            dropped += n_foreign
+            if found or step == len(radii) - 1:
+                if step > 0:
+                    widened.append(
+                        f"No {category} places within {radii[0]:g} km, so the search was widened to {radius:g} km."
+                        if found else f"No {category} places found within {radius:g} km."
+                    )
+                break
+        if stop:
+            break
         kept = found[:SHOWN_PER_CATEGORY]
         seen.update(svc.place_id for svc in kept)  # a place listed here is not repeated under the next need
         services.extend(kept)
     if has_coords:
-        notes = [f"Only places within {radius:g} km of your location, nearest first. Distances are straight-line, not travel distance."]
+        notes = [f"Places within {radii[0]:g} km of your location, nearest first. Distances are straight-line, not travel distance."]
+        notes += widened
     else:
         notes = ["No distances: location coordinates were not provided."]
     notes.append("Listings do not prove certification, current opening hours or fault-specific repair capability.")
     if dropped:
         notes.append(f"{dropped} result(s) outside the selected country were removed.")
-    if too_far:
-        notes.append(f"{too_far} result(s) more than {radius:g} km away were removed.")
     return ServicesResult(
         source="live", country=req.country, area_label=area_label, retrieved_at=datetime.now(timezone.utc),
         services=services, issues=issues, attribution=ATTRIBUTION, notes=notes,
     )
+
+
+def _to_services(
+    places: list[dict], req: ServicesRequest, category: str, device: str, radius: float | None, seen: set[str],
+) -> tuple[list[LocalService], int]:
+    """Turns Places results into services: other countries and places beyond the radius are dropped,
+    and with a pin the rest are sorted nearest first. Returns the services and how many were foreign."""
+    found: list[LocalService] = []
+    foreign = 0
+    has_coords = req.latitude is not None and req.longitude is not None
+    for place in places:
+        pid = place.get("id")
+        if pid in seen:
+            continue
+        country = google_places_provider.place_country(place)
+        if country and country != req.country:
+            foreign += 1  # regionCode is not a strict country filter
+            continue
+        loc = place.get("location") or {}
+        distance = None
+        if has_coords and "latitude" in loc and "longitude" in loc:
+            exact = mock_provider.haversine_km(req.latitude, req.longitude, loc["latitude"], loc["longitude"])
+            if radius is not None and exact > radius:  # the search box's corners reach past the radius
+                continue
+            distance = round(exact, 1)
+        found.append(LocalService(
+            name=(place.get("displayName") or {}).get("text", "Unnamed place"),
+            category=category,
+            address=place.get("formattedAddress"),
+            phone=place.get("nationalPhoneNumber"),
+            website=place.get("websiteUri"),
+            maps_url=place.get("googleMapsUri"),
+            place_id=pid,
+            business_status=place.get("businessStatus"),
+            distance_km=distance,
+            distance_kind="straight_line" if distance is not None else None,
+            relevance=RELEVANCE[category].format(device=device),
+            simulated=False,
+        ))
+    if has_coords:
+        found.sort(key=lambda svc: svc.distance_km if svc.distance_km is not None else float("inf"))
+    return found, foreign
 
 
 def _failed(req: ServicesRequest, area_label: str, source: str, exc: ProviderError) -> ServicesResult:
