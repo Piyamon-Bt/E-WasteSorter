@@ -1,0 +1,49 @@
+{
+  "_about": "Buyback price rules. Every percentage is a project assumption (no shop publishes a table); sources and reasons are in docs/research/pricing-criteria.md. Edit the numbers here, not in code.",
+  "resale_to_buyback": 0.75,
+  "max_total_deduction_pct": 80,
+  "battery_pct_by_level": {"1": 3, "2": 10, "3": 15, "4": 20},
+  "screen_pct_by_level": {"1": 3, "2": 8, "3": 30, "4": 30},
+  "body_pct_by_level": {"1": 2, "2": 5, "3": 12, "4": 12},
+  "touch_pct": 30,
+  "display_pct_by_level": {"2": 8, "3": 30, "4": 30},
+  "camera_spots_pct": 10,
+  "camera_or_mic_pct_by_level": {"2": 5, "3": 20, "4": 20},
+  "speaker_pct": 5,
+  "other_function_pct_by_level": {"2": 5, "3": 10, "4": 20},
+  "unknown_part_pct": {"display": 15, "battery": 5, "camera": 8, "logic_board": 25},
+  "used_part_factor": 0.5,
+  "three_u_only_factor": 0.5,
+  "three_u_rows": {
+    "battery": "battery", "front_camera": "camera", "rear_camera": "camera",
+    "biometric": "logic_board", "mainboard": "logic_board", "storage": "logic_board"
+  },
+  "three_u_colour_pct": 2.5,
+  "true_tone_missing_factor": 0.5,
+  "sales_model_pct": {"refurbished": 5, "replaced": 5, "demo": 5},
+  "foreign_region_pct": 10,
+  "os_unsupported_pct": 10,
+  "region_codes": {
+    "_about": "iPhone part-number suffix (letters before /A) -> countries it is sold in. Community-documented, not from Apple. A code shared by several countries is only 'foreign' when the sale country is not in its list.",
+    "TH": ["TH"],
+    "ZP": ["TH", "HK", "MO", "SG", "MY", "PH", "AU", "NZ"],
+    "ZA": ["SG", "HK"],
+    "LL": ["US"],
+    "J": ["JP"],
+    "CH": ["CN"],
+    "KH": ["KR"],
+    "B": ["GB", "IE"],
+    "X": ["AU", "NZ"],
+    "HN": ["IN"],
+    "VC": ["CA"],
+    "CL": ["CA"]
+  },
+  "retention_by_year": {
+    "_about": "Share of launch price left after N years (BankMyCell 2021-22). Used only when no market price is found.",
+    "apple": [1.0, 0.86, 0.72, 0.62, 0.53],
+    "android_flagship": [1.0, 0.68, 0.48, 0.32, 0.21],
+    "android_budget": [1.0, 0.58, 0.36, 0.21, 0.12],
+    "laptop": [1.0, 0.70, 0.55, 0.42, 0.32],
+    "yearly_after": 0.85
+  }
+}

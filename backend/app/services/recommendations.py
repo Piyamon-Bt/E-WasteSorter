@@ -35,6 +35,7 @@ from ..schemas.recommendation import (
     SaleChannelEstimate,
 )
 from ..schemas.standards import GradeResult
+from . import buyback
 from .functional_checks import resolve_observations, safety_state
 from .standards import CHECK_SCALE, LEVEL_NAMES, anchor_text, grade, part_scale
 
@@ -312,6 +313,7 @@ class RatedIssue:
     core: bool
     detail: str
     need: str | None  # the repair need it maps to (see derive_repair_scenarios)
+    part: str | None = None  # part category for physical issues (screen, back, frame…)
 
 
 def rated_issues(snap: AssessmentSnapshot) -> tuple[list[RatedIssue], list[str], bool]:
@@ -337,7 +339,7 @@ def rated_issues(snap: AssessmentSnapshot) -> tuple[list[RatedIssue], list[str],
         scale = part_scale(obs.part_category)
         need = f"Visible damage: {obs.part}" if obs.kind == "physical_damage" else None
         issues.append(RatedIssue(obs.id, obs.part, "physical", level, scale.core,
-                                 anchor_text(obs.part_category, level), need))
+                                 anchor_text(obs.part_category, level), need, obs.part_category))
     power_failed = False
     for o in (snap.functional.outcomes if snap.functional else []):
         if o.status == "fail" and o.check_id == "power_on":
@@ -514,6 +516,14 @@ BATTERY_GUIDANCE = (
     "With a suspected battery issue: do not charge it, keep it away from heat, and tell the collection point or "
     "repairer about the battery before handing it over."
 )
+
+
+def _local_currency(snap: AssessmentSnapshot) -> str:
+    """Currency for the launch-price fallback when no price record sets one."""
+    from .price_research import COUNTRY_CURRENCY  # imported here: price_research imports this module
+
+    country = snap.location.country if snap.location else (snap.prices.country if snap.prices else "")
+    return COUNTRY_CURRENCY.get(country.upper(), "")
 
 
 def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
@@ -773,4 +783,9 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
         + ([BATTERY_GUIDANCE] if safety.blocked else []),
         grade=current_grade,
         repair_advice=repair_advice(issues, provisional, power_failed_any, current_grade, scenarios, records, currency),
+        buyback=buyback.estimate(
+            snap.device_type, snap.identity, (snap.location.country if snap.location else (prices.country if prices else "")),
+            records, currency or _local_currency(snap),
+            issues, power_failed_any, safety.blocked, snap.extras,
+        ) if snap.identity.status != "unknown" else None,
     )

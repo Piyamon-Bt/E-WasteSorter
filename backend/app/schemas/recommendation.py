@@ -17,6 +17,31 @@ class LocationChoice(BaseModel):
     used_device_location: bool = False
 
 
+PartName = Literal["display", "battery", "camera", "logic_board"]
+ThreeURow = Literal["battery", "front_camera", "rear_camera", "biometric", "mainboard", "storage", "colour"]
+
+
+class DeviceExtras(BaseModel):
+    """Optional details the user reads from the device. All user-reported, none verified."""
+
+    # iPhone part number from Settings > General > About, e.g. "MTP03TH/A". The letters before "/A" give the sales region.
+    model_number: str | None = Field(default=None, max_length=20)
+    # Apple's Parts and Service History page (iOS 15.2+).
+    parts_history: Literal["not_shown", "all_genuine", "has_issue"] | None = None
+    parts: dict[PartName, Literal["unknown", "used"]] = {}
+    true_tone: Literal["works", "missing", "not_available"] | None = None
+    # 3uTools verification report (optional, iPhone/iPad only): what each row shows.
+    three_u: dict[ThreeURow, Literal["normal", "not_normal", "na"]] = {}
+    three_u_sales_model: Literal["retail", "refurbished", "replaced", "demo"] | None = None
+    # Whether the device still gets OS updates. None = let the app look it up from the model.
+    os_supported: Literal["yes", "no", "unknown"] | None = None
+    # Laptops: information only, never changes the price.
+    upgradeable: Literal["yes", "no", "unknown"] | None = None
+    # Only used when no market price is found.
+    launch_price: float | None = Field(default=None, gt=0)
+    release_year: int | None = Field(default=None, ge=2005, le=2100)
+
+
 class AssessmentSnapshot(BaseModel):
     """Everything the browser holds for one assessment. Never stored by the backend."""
 
@@ -28,6 +53,7 @@ class AssessmentSnapshot(BaseModel):
     location: LocationChoice | None = None
     prices: PriceResearch | None = None
     services: ServicesResult | None = None
+    extras: DeviceExtras | None = None
 
 
 class SaleChannelEstimate(BaseModel):
@@ -97,6 +123,29 @@ class RepairAdvice(BaseModel):
     value_gain: Money | None
 
 
+class BuybackLine(BaseModel):
+    """One step of the buyback calculation, shown to the user."""
+
+    label: str
+    detail: str
+    # "shop" = a deduction a source page publishes; "rule" = this app's assumption from pricing_rules.json.
+    basis: Literal["shop", "rule"]
+    percent: float | None
+    value_after: Money
+
+
+class BuybackEstimate(BaseModel):
+    """What a shop would probably pay: a base price minus deductions for this device's condition."""
+
+    status: Literal["estimated", "not_bought", "no_base"]
+    base: Money | None = None
+    base_source: str = ""
+    lines: list[BuybackLine] = []
+    final: Money | None = None
+    gate_reason: str | None = None
+    notes: list[str] = []
+
+
 class RecommendationResult(BaseModel):
     options: list[ActionOption]
     financial_ranking: Ranking
@@ -109,6 +158,7 @@ class RecommendationResult(BaseModel):
     disposal_guidance: list[str] = []
     grade: GradeResult | None = None
     repair_advice: list[RepairAdvice] = []
+    buyback: BuybackEstimate | None = None
 
 
 class GradeRequest(BaseModel):
