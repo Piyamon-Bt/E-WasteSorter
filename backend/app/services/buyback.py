@@ -102,6 +102,30 @@ def retention(tier: str, years: float) -> float:
     return curve[lo] + (curve[lo + 1] - curve[lo]) * (years - lo)
 
 
+MODEL_PATH = RULES_PATH.parent / "retention_model.json"
+
+
+@lru_cache
+def retention_model() -> dict:
+    """Brand → retention by years of use, exported by ml/pricing/train_retention.py. Empty when not built."""
+    return json.loads(MODEL_PATH.read_text(encoding="utf-8")) if MODEL_PATH.exists() else {"years": [], "brands": {}}
+
+
+def learned_retention(brand: str, years: float) -> float | None:
+    """Retention from the trained model, or None when it has too little data for this brand."""
+    m = retention_model()
+    curve = m["brands"].get(brand.strip().lower())
+    if not curve:
+        return None
+    xs, ys = [0.0] + m["years"], [1.0] + curve
+    if years >= xs[-1]:  # the data stops at 3 years of use
+        return ys[-1] * rules()["retention_by_year"]["yearly_after"] ** (years - xs[-1])
+    for i in range(1, len(xs)):
+        if years <= xs[i]:
+            return ys[i - 1] + (ys[i] - ys[i - 1]) * (years - xs[i - 1]) / (xs[i] - xs[i - 1])
+    return None
+
+
 def base_price(device_type: str, identity: ConfirmedIdentity, records: list[PriceRecord], currency: str,
                extras: DeviceExtras | None, today: date | None = None) -> tuple[Money | None, str, list[str]]:
     """Buyback price of this model in top condition: (range, where it came from, notes)."""
@@ -118,11 +142,13 @@ def base_price(device_type: str, identity: ConfirmedIdentity, records: list[Pric
         years = max(0.0, ((today or date.today()).year - extras.release_year))
         brand = (identity.brand or "").lower()
         tier = "laptop" if device_type == "laptop" else ("apple" if brand == "apple" else "android_flagship")
-        keep = retention(tier, years)
+        learned = learned_retention(brand, years) if device_type == "mobile" else None
+        keep = learned if learned is not None else retention(tier, years)
+        how = "a model trained on 3,454 used-phone prices" if learned is not None else "typical value loss by age"
         used = extras.launch_price * keep
         return (Money(min=round(used * ratio * 0.9), max=round(used * ratio * 1.1), currency=currency),
                 f"Launch price {extras.launch_price:,.0f} × {keep:.2f} left after {years:g} year(s) × {ratio:g}.",
-                ["No market price was found. This is a rough estimate from the launch price and typical value loss by age."])
+                [f"No market price was found. This is a rough estimate from the launch price and {how}."])
     return None, "", []
 
 

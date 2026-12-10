@@ -134,6 +134,17 @@ def test_launch_price_fallback_and_no_base():
     assert any("launch price" in n for n in est.notes)
 
 
+def test_learned_retention_is_used_for_brands_with_enough_data():
+    assert buyback.learned_retention("Apple", 1) is None  # too few rows: Apple keeps the rule curve
+    one, three, five = (buyback.learned_retention("Samsung", y) for y in (1, 3, 5))
+    assert 0 < five < three < one < 1
+    assert buyback.learned_retention("samsung", 0) == 1.0
+    samsung = ConfirmedIdentity(status="confirmed", brand="Samsung", model="Galaxy A55")
+    est = run([], extras=DeviceExtras(launch_price=10000, release_year=2025, os_supported="yes"), identity=samsung)
+    assert est.base.min == round(10000 * one * 0.75 * 0.9)
+    assert any("model trained" in n for n in est.notes)
+
+
 def test_assessment_log_skips_mock_and_keeps_no_personal_data(configure, tmp_path, monkeypatch):
     from test_market_and_recommendations import snapshot
 
