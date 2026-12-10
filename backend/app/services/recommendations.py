@@ -69,6 +69,7 @@ CHECK_NEEDS = {
     "touchpad": ("Touchpad fault", ["touchpad"]),
     "sound": ("Sound fault", ["speaker", "board_level"]),
     "microphone_camera": ("Camera or microphone fault", ["camera_or_microphone"]),
+    "camera_spots": ("Spots in camera photos", ["camera_or_microphone"]),
     "ports": ("Port fault", ["port_repair"]),
     "battery": ("Battery worn", ["battery"]),
 }

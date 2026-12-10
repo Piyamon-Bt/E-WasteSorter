@@ -14,8 +14,7 @@ import {
   Usb,
   Volume2,
   X,
-  type LucideIcon,
-} from 'lucide-react'
+  type LucideIcon, Aperture } from 'lucide-react'
 import { answerLabels } from '../../content/labels'
 import { toneClasses, type Tone } from '../../lib/tones'
 import { useAssessment } from '../../state/AssessmentContext'
@@ -36,6 +35,7 @@ const checkIcons: Record<string, LucideIcon> = {
   touchpad: MousePointer2,
   sound: Volume2,
   microphone_camera: Camera,
+  camera_spots: Aperture,
   ports: Usb,
 }
 

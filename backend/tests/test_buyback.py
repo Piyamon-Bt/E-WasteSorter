@@ -132,3 +132,20 @@ def test_launch_price_fallback_and_no_base():
     # Apple keeps 0.72 after 2 years; × 0.75 buyback ratio = 16,200 ± 10%
     assert (est.base.min, est.base.max) == (14580, 17820)
     assert any("launch price" in n for n in est.notes)
+
+
+def test_assessment_log_skips_mock_and_keeps_no_personal_data(configure, tmp_path, monkeypatch):
+    from test_market_and_recommendations import snapshot
+
+    from app.services import assessment_log, recommendations
+
+    settings = configure()
+    snap = snapshot(settings)
+    snap.extras = DeviceExtras(model_number="MTP03TH/A")
+    result = recommendations.recommend(snap)
+    monkeypatch.setattr(assessment_log, "LOG_PATH", tmp_path / "log.jsonl")
+    assert assessment_log.record(settings, snap, result) is False  # mock mode: simulated data is never logged
+    assert not (tmp_path / "log.jsonl").exists()
+    line = assessment_log.entry(snap, result)
+    text = str(line)
+    assert line["extras"]["region_code"] == "TH" and "model_number" not in line["extras"] and "MTP03TH" not in text and "Bangkok" not in text

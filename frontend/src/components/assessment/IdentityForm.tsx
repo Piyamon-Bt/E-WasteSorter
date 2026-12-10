@@ -4,6 +4,9 @@ import { useNavigation } from '../../state/Navigation'
 import { buildIdentity, emptyFields, NONE, type Fields } from '../../lib/identity'
 import { Button } from '../ui/Button'
 import { Notice } from '../ui/Notice'
+import { DeviceDetailsForm } from './DeviceDetailsForm'
+
+const STORAGE_SIZES = ['16 GB', '32 GB', '64 GB', '128 GB', '256 GB', '512 GB', '1 TB', '2 TB']
 
 export function IdentityForm() {
   const { state, actions } = useAssessment()
@@ -89,9 +92,23 @@ export function IdentityForm() {
         {input('brand', 'Brand')}
         {input('model', 'Model')}
         {input('variant', 'Variant (optional)', 'e.g. Pro, 2021')}
-        {input('storage', 'Storage (optional)', 'e.g. 128 GB')}
+        <label className="block text-[14px] text-muted">
+          Storage (optional)
+          <select
+            value={fields.storage}
+            onChange={(e) => setFields({ ...fields, storage: e.target.value })}
+            className="mt-1 min-h-11 w-full rounded-md border border-line bg-white px-3 text-[15px] text-ink"
+          >
+            <option value="">Not sure</option>
+            {STORAGE_SIZES.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        </label>
         {input('ram', 'RAM (optional)', 'e.g. 8 GB')}
       </div>
+
+      <DeviceDetailsForm isIphone={state.deviceType === 'mobile' && /apple|iphone/i.test(`${fields.brand} ${fields.model}`)} />
 
       <div className="flex flex-wrap gap-3">
         <Button onClick={confirm} disabled={!fields.brand.trim() || !fields.model.trim()}>

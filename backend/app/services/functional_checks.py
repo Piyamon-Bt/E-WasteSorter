@@ -39,6 +39,10 @@ CHECKS: dict[str, list[CheckDefinition]] = {
                         instructions="Play a sound or video. Is sound clear from the speaker?"),
         CheckDefinition(id="microphone_camera", label="Microphone and cameras", depends_on_power=True,
                         instructions="Record a short video with the front and back cameras. Are picture and sound recorded?"),
+        CheckDefinition(id="camera_spots", label="Camera spots", depends_on_power=True,
+                        instructions="Wipe the back lens, then photograph a plain white wall in good light with each back camera. "
+                                     "Is the photo evenly white, with no dark spots or hazy patches? Spots that stay in the same "
+                                     "place mean dust or fungus inside the camera."),
         CheckDefinition(id="ports", label="Ports and connections", depends_on_power=True,
                         instructions="Use the ports you can reach (cable, headphone jack if present). Are connections detected?"),
     ],
