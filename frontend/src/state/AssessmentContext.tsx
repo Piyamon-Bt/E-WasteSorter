@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react'
 import { api, ApiError, type RequestContext } from '../services/api'
-import type { AccessoryCheck, CheckAnswer, ConfirmedIdentity, DeviceType, PriceResearch, ServicesResult, UserResponse } from '../types/api'
+import type { AccessoryCheck, CheckAnswer, ConfirmedIdentity, DeviceExtras, DeviceType, PriceResearch, ServicesResult, UserResponse } from '../types/api'
 import type { SlotPhoto } from '../types/assessment'
 import { useAnnouncer } from './Announcer'
 import {
@@ -36,6 +36,7 @@ interface AssessmentActions {
   applyChatSummary(checkId: string): void
   submitChecks(): void
   setIdentity(identity: ConfirmedIdentity): void
+  setExtras(patch: DeviceExtras): void
   setLocation(location: LocationState): void
   startResearch(): void
   downloadReport(): Promise<void>
@@ -254,6 +255,9 @@ export function AssessmentProvider({ children }: { children: ReactNode }) {
 
       setIdentity(identity) {
         dispatch({ type: 'identity/set', identity })
+      },
+      setExtras(patch) {
+        dispatch({ type: 'extras/set', patch })
       },
       setLocation(location) {
         dispatch({ type: 'location/set', location })

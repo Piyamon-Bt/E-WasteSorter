@@ -1,0 +1,71 @@
+import { Store } from 'lucide-react'
+import { formatMoney } from '../../content/labels'
+import type { BuybackEstimate } from '../../types/api'
+
+/** The headline price: what a shop would probably pay, with every step of the calculation shown. */
+export function BuybackCard({ buyback }: { buyback: BuybackEstimate }) {
+  const title = (
+    <p className="flex items-center gap-1.5 text-[12px] font-medium tracking-[0.04em] text-muted uppercase">
+      <Store aria-hidden className="size-3.5 text-accent" /> Shop buyback estimate
+    </p>
+  )
+
+  if (buyback.status !== 'estimated' || !buyback.base || !buyback.final) {
+    return (
+      <section aria-label="Shop buyback estimate" className="rounded-lg border border-line bg-white p-5">
+        {title}
+        <p className="mt-2 text-[19px] font-semibold text-ink">
+          {buyback.status === 'not_bought' ? 'A shop would probably not buy it' : 'No estimate'}
+        </p>
+        {buyback.gate_reason && <p className="mt-2 text-[15px] text-ink">{buyback.gate_reason}</p>}
+        {buyback.notes.map((n) => (
+          <p key={n} className="mt-2 text-[14px] text-muted">
+            {n}
+          </p>
+        ))}
+      </section>
+    )
+  }
+
+  return (
+    <section aria-label="Shop buyback estimate" className="rounded-lg border border-line bg-white p-5">
+      {title}
+      <p className="mt-2 text-[15px] text-ink">
+        <span className="text-muted">A shop would probably pay about </span>
+        <span className="text-[24px] font-semibold tabular-nums">{formatMoney(buyback.final)}</span>
+      </p>
+
+      <h4 className="mt-5 text-[14px] font-medium text-ink">How this price was worked out</h4>
+      <ol className="mt-2 divide-y divide-line border-y border-line text-[14px]">
+        <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+          <span className="min-w-0 flex-1">
+            <span className="font-medium text-ink">Price in top condition</span>
+            <span className="block text-muted">{buyback.base_source}</span>
+          </span>
+          <span className="font-medium text-ink tabular-nums">{formatMoney(buyback.base)}</span>
+        </li>
+        {buyback.lines.map((line) => (
+          <li key={line.label} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+            <span className="min-w-0 flex-1">
+              <span className="font-medium text-ink">
+                {line.label}
+                {line.percent !== null && <span className="tabular-nums"> −{line.percent}%</span>}
+              </span>
+              <span className="ml-2 rounded-full border border-line px-2 py-0.5 text-[12px] text-muted">
+                {line.basis === 'shop' ? 'shop price' : 'app estimate'}
+              </span>
+              <span className="block text-muted">{line.detail}</span>
+            </span>
+            <span className="text-ink tabular-nums">{formatMoney(line.value_after)}</span>
+          </li>
+        ))}
+        {buyback.lines.length === 0 && <li className="py-2.5 text-muted">No deductions: nothing recorded lowers the price.</li>}
+      </ol>
+      {buyback.notes.map((n) => (
+        <p key={n} className="mt-2 text-[13px] text-muted">
+          {n}
+        </p>
+      ))}
+    </section>
+  )
+}

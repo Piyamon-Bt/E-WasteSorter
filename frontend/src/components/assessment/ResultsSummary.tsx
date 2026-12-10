@@ -17,6 +17,7 @@ import type { ActionOption, ProviderIssue, Ranking } from '../../types/api'
 import { Button } from '../ui/Button'
 import { toneClasses, type Tone } from '../../lib/tones'
 import { StatusPill } from '../ui/StatusPill'
+import { BuybackCard } from './BuybackCard'
 import { ResultsGlance } from './ResultsGlance'
 import { PriceCards, ShopCards } from './MarketCards'
 import { actionIcons, priceTypeIcons } from '../../content/icons'
@@ -274,6 +275,7 @@ export function ResultsSummary() {
       )}
 
       {recommendation?.grade && <GradeCard grade={recommendation.grade} />}
+      {recommendation?.buyback && <BuybackCard buyback={recommendation.buyback} />}
       {recommendation && <ResultsGlance />}
 
       {recommendation && recommendation.repair_advice.length > 0 && (

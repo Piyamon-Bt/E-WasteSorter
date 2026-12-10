@@ -425,6 +425,43 @@ export interface RecommendationResult {
   disposal_guidance: string[]
   grade: GradeResult | null
   repair_advice: RepairAdvice[]
+  buyback: BuybackEstimate | null
+}
+
+export interface BuybackLine {
+  label: string
+  detail: string
+  /** "shop" = a deduction a source page publishes; "rule" = the app's own estimate. */
+  basis: 'shop' | 'rule'
+  percent: number | null
+  value_after: Money
+}
+
+export interface BuybackEstimate {
+  status: 'estimated' | 'not_bought' | 'no_base'
+  base: Money | null
+  base_source: string
+  lines: BuybackLine[]
+  final: Money | null
+  gate_reason: string | null
+  notes: string[]
+}
+
+export type PartName = 'display' | 'battery' | 'camera' | 'logic_board'
+export type ThreeURow = 'battery' | 'front_camera' | 'rear_camera' | 'biometric' | 'mainboard' | 'storage' | 'colour'
+
+/** Optional details the user reads from the device. Sent with the snapshot; all user-reported. */
+export interface DeviceExtras {
+  model_number?: string | null
+  parts_history?: 'not_shown' | 'all_genuine' | 'has_issue' | null
+  parts?: Partial<Record<PartName, 'unknown' | 'used'>>
+  true_tone?: 'works' | 'missing' | 'not_available' | null
+  three_u?: Partial<Record<ThreeURow, 'normal' | 'not_normal' | 'na'>>
+  three_u_sales_model?: 'retail' | 'refurbished' | 'replaced' | 'demo' | null
+  os_supported?: 'yes' | 'no' | 'unknown' | null
+  upgradeable?: 'yes' | 'no' | 'unknown' | null
+  launch_price?: number | null
+  release_year?: number | null
 }
 
 export type AdviceKind =
@@ -465,4 +502,5 @@ export interface AssessmentSnapshot {
   location: LocationChoice | null
   prices: PriceResearch | null
   services: ServicesResult | null
+  extras?: DeviceExtras | null
 }

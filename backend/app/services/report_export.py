@@ -186,6 +186,20 @@ def build_report(snap: AssessmentSnapshot, rec: RecommendationResult | None) -> 
     if rec is None:
         add("Not generated.")
     else:
+        if b := rec.buyback:
+            add("### Shop buyback estimate")
+            if b.status == "estimated":
+                add(f"- **A shop would probably pay about {_money(b.final)}.**")
+                add(f"- Price in top condition: {_money(b.base)}. {b.base_source}")
+                for line in b.lines:
+                    pct = f" −{line.percent:g}%" if line.percent is not None else ""
+                    src = "shop price" if line.basis == "shop" else "app estimate"
+                    add(f"- {line.label}{pct} ({src}) → {_money(line.value_after)}. {line.detail}")
+            else:
+                add(f"- {b.gate_reason or 'No estimate.'}")
+            for n in b.notes:
+                add(f"- {n}")
+            add("")
         if rec.grade:
             g = rec.grade
             add(f"**Device grade: {g.grade}**{' (provisional)' if g.provisional else ''} — {g.meaning} " + " ".join(g.reasons))
