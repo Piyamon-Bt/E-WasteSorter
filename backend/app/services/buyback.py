@@ -10,6 +10,7 @@ import re
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlparse
 
 from ..schemas.common import Money
 from ..schemas.market import ConfirmedIdentity, PriceRecord
@@ -27,6 +28,25 @@ def rules() -> dict:
 
 def _span(records: list[PriceRecord], currency: str) -> Money:
     return Money(min=min(r.amount_min for r in records), max=max(r.amount_max for r in records), currency=currency)
+
+
+def _round_price(x: float) -> float:
+    """A round number: nearest 100 from 1,000 up, nearest 10 below."""
+    step = 100 if x >= 1000 else 10
+    return float(int(x / step + 0.5) * step)
+
+
+def _average(records: list[PriceRecord]) -> tuple[float, int, float, float]:
+    """(average, number of sites, lowest site, highest site). Each site counts once, however many prices it lists."""
+    sites: dict[str, list[float]] = {}
+    for r in records:
+        sites.setdefault(urlparse(r.source_url).netloc.removeprefix("www.") or r.source_url, []).append((r.amount_min + r.amount_max) / 2)
+    per_site = [sum(v) / len(v) for v in sites.values()]
+    return sum(per_site) / len(per_site), len(per_site), min(per_site), max(per_site)
+
+
+def _sites(n: int) -> str:
+    return f"{n} site{'s' if n != 1 else ''}"
 
 
 # ---- Sales region (iPhone part number, e.g. MTP03TH/A) ----
@@ -130,14 +150,22 @@ def base_price(device_type: str, identity: ConfirmedIdentity, records: list[Pric
                extras: DeviceExtras | None, today: date | None = None) -> tuple[Money | None, str, list[str]]:
     """Buyback price of this model in top condition: (range, where it came from, notes)."""
     ratio = rules()["resale_to_buyback"]
+    one = ["Only one site gave a price, so this is not an average. Compare with a real shop offer."]
     if recs := _top_condition(records, "buyback_offer"):
-        return _span(recs, currency), f"Shop buyback offers for a working device ({len(recs)} source(s)).", []
-    for price_type, name in (("completed_sale", "completed sales"), ("asking_price", "asking prices")):
-        if recs := _top_condition(records, price_type):
-            span = _span(recs, currency)
-            return (Money(min=round(span.min * ratio), max=round(span.max * ratio), currency=currency),
-                    f"Resale {name} for a working device ({len(recs)} source(s)) × {ratio:g}.",
-                    [f"No buyback offer was found, so resale prices were scaled by {ratio:g}: shops usually pay about 70–85% of the resale price."])
+        avg, n, lo, hi = _average(recs)
+        v = _round_price(avg)
+        spread = f", from {lo:,.0f} to {hi:,.0f}" if n > 1 else ""
+        return (Money(min=v, max=v, currency=currency),
+                f"Average shop buyback offer for a working device ({_sites(n)}{spread}).", one if n == 1 else [])
+    resale = _top_condition(records, "completed_sale") + _top_condition(records, "asking_price")
+    if resale:
+        avg, n, lo, hi = _average(resale)
+        v = _round_price(avg * ratio)
+        spread = f", from {lo:,.0f} to {hi:,.0f}" if n > 1 else ""
+        return (Money(min=v, max=v, currency=currency),
+                f"Average resale price for a working device ({_sites(n)}{spread}) × {ratio:g}.",
+                [f"No buyback offer was found, so the average resale price was scaled by {ratio:g}: shops usually pay about 70–85% of the resale price."]
+                + (one if n == 1 else []))
     if extras and extras.launch_price and extras.release_year and currency:
         years = max(0.0, ((today or date.today()).year - extras.release_year))
         brand = (identity.brand or "").lower()

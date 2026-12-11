@@ -9,9 +9,9 @@ IPHONE = ConfirmedIdentity(status="confirmed", brand="Apple", model="iPhone 13")
 TODAY = date(2026, 12, 10)
 
 
-def record(price_type, lo, hi, state="working", grade="unspecified", applies_to=None):
+def record(price_type, lo, hi, state="working", grade="unspecified", applies_to=None, site="example.com"):
     return PriceRecord(price_type=price_type, item="x", amount_min=lo, amount_max=hi, currency="THB", market="TH",
-                       device_state=state, part_quality="unknown", scenario_id=None, source_url="https://example.com/x",
+                       device_state=state, part_quality="unknown", scenario_id=None, source_url=f"https://{site}/x",
                        source_title="t", retrieved_at=datetime.now(timezone.utc), match_level="close",
                        matching_conditions="", limitations="", simulated=True, condition_grade=grade, applies_to=applies_to)
 
@@ -38,7 +38,7 @@ def test_buyback_offer_is_the_base_and_no_issues_means_no_deduction():
 
 def test_resale_price_is_scaled_when_no_buyback_offer():
     est = run([record("asking_price", 10000, 12000)])
-    assert (est.base.min, est.base.max) == (7500, 9000)
+    assert (est.base.min, est.base.max) == (8300, 8300)  # average 11,000 × 0.75, rounded to 100
     assert any("70–85%" in n for n in est.notes)
 
 
@@ -183,3 +183,12 @@ def test_shop_battery_deduction_replaces_the_per_point_rule_only_below_80():
     recs = [record("buyback_offer", 20000, 20000), record("deduction", 1500, 1500, applies_to="check:battery")]
     assert run(recs, [check("battery", 2)], battery=75).final.min == 18500
     assert run(recs, battery=90).final.max == 22000
+
+
+def test_base_is_the_average_of_sites_as_a_round_number():
+    recs = [record("buyback_offer", 9000, 9000, site="a.example"), record("buyback_offer", 11000, 11000, site="a.example"),
+            record("buyback_offer", 13000, 13000, site="b.example"), record("buyback_offer", 14140, 14140, site="www.c.example")]
+    est = run(recs)  # sites: 10,000, 13,000 and 14,140 → 12,380
+    assert (est.base.min, est.base.max) == (12400, 12400)
+    assert "3 sites" in est.base_source and not any("Only one site" in n for n in est.notes)
+    assert any("Only one site" in n for n in run([record("buyback_offer", 9000, 9000)]).notes)
