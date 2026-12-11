@@ -24,8 +24,10 @@ def physical(part, level, issue_id="obs-1"):
     return RatedIssue(issue_id, part, "physical", level, part == "screen", f"{part} level {level}", None, part)
 
 
-def run(records, issues=(), extras=None, identity=IPHONE, country="TH", power_failed=False, safety=False, device="mobile"):
-    return buyback.estimate(device, identity, country, list(records), "THB", list(issues), power_failed, safety, extras, TODAY)
+def run(records, issues=(), extras=None, identity=IPHONE, country="TH", power_failed=False, safety=False, device="mobile",
+        battery=None):
+    return buyback.estimate(device, identity, country, list(records), "THB", list(issues), power_failed, safety, extras, TODAY,
+                            battery_health=battery)
 
 
 def test_buyback_offer_is_the_base_and_no_issues_means_no_deduction():
@@ -160,3 +162,24 @@ def test_assessment_log_skips_mock_and_keeps_no_personal_data(configure, tmp_pat
     line = assessment_log.entry(snap, result)
     text = str(line)
     assert line["extras"]["region_code"] == "TH" and "model_number" not in line["extras"] and "MTP03TH" not in text and "Bangkok" not in text
+
+
+def test_known_battery_health_is_priced_per_point_around_80():
+    base = [record("buyback_offer", 20000, 20000)]
+    low = run(base, [check("battery", 2)], battery=75)
+    assert (low.final.min, low.final.max) == (19000, 19500)  # 5 points × 100–200 THB
+    assert low.lines[0].percent is None and "5 points below 80%" in low.lines[0].detail
+    high = run(base, battery=85)
+    assert (high.final.min, high.final.max) == (20500, 21000)
+    assert run(base, [check("battery", 1)], battery=80).lines == []
+
+
+def test_battery_without_a_health_number_uses_the_level_table():
+    est = run([record("buyback_offer", 10000, 10000)], [check("battery", 2)])
+    assert est.lines[0].percent == 10
+
+
+def test_shop_battery_deduction_replaces_the_per_point_rule_only_below_80():
+    recs = [record("buyback_offer", 20000, 20000), record("deduction", 1500, 1500, applies_to="check:battery")]
+    assert run(recs, [check("battery", 2)], battery=75).final.min == 18500
+    assert run(recs, battery=90).final.max == 22000

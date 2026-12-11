@@ -788,5 +788,7 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
             snap.device_type, snap.identity, (snap.location.country if snap.location else (prices.country if prices else "")),
             records, currency or _local_currency(snap),
             issues, power_failed_any, safety.blocked, snap.extras,
+            battery_health=next((o.measurements["battery_health_pct"] for o in (snap.functional.outcomes if snap.functional else [])
+                                 if o.check_id == "battery" and "battery_health_pct" in o.measurements), None),
         ) if snap.identity.status != "unknown" else None,
     )

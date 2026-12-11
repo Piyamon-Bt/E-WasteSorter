@@ -154,6 +154,8 @@ def base_price(device_type: str, identity: ConfirmedIdentity, records: list[Pric
 
 # ---- Deductions ----
 
+BATTERY_POINTS = -1.0  # marker in a group's percent slot: price the battery per point of health
+
 def _level(issue) -> int:
     # A failed check without a level counts as level 2 until rated (same rule as the grade).
     return issue.level if issue.level is not None else (2 if issue.kind == "function" else 0)
@@ -164,8 +166,11 @@ def _pct(table: dict, level: int) -> float:
 
 
 def _groups(issues: list, extras: DeviceExtras | None, device_type: str, identity: ConfirmedIdentity,
-            country: str) -> tuple[list[tuple[str, str, float, list[str]]], list[str]]:
-    """Deduction groups as (label, detail, percent, issue ids a shop deduction may replace), plus notes."""
+            country: str, battery_health: float | None = None) -> tuple[list[tuple[str, str, float, list[str]]], list[str]]:
+    """Deduction groups as (label, detail, percent, issue ids a shop deduction may replace), plus notes.
+
+    The battery group is ("Battery", detail, BATTERY_POINTS, ids) when the health % is known: it is then priced
+    per point by estimate(), not by a percentage."""
     r = rules()
     by_id = {i.id: i for i in issues}
     out: list[tuple[str, str, float, list[str]]] = []
@@ -176,7 +181,10 @@ def _groups(issues: list, extras: DeviceExtras | None, device_type: str, identit
         return (i, _level(i)) if i else (None, 0)
 
     battery, lvl = check("battery")
-    if battery and (p := _pct(r["battery_pct_by_level"], lvl)):
+    if battery_health is not None and device_type == "mobile":
+        if round(battery_health) != r["battery_per_point"]["reference_pct"]:
+            out.append(("Battery", "", BATTERY_POINTS, [battery.id] if battery else []))
+    elif battery and (p := _pct(r["battery_pct_by_level"], lvl)):
         out.append(("Battery", battery.detail, p, [battery.id]))
 
     # One screen replacement fixes cracked glass, dead touch and a faulty panel, so only the largest counts.
@@ -263,8 +271,8 @@ def _groups(issues: list, extras: DeviceExtras | None, device_type: str, identit
 
 def estimate(device_type: str, identity: ConfirmedIdentity, country: str, records: list[PriceRecord], currency: str,
              issues: list, power_failed: bool, safety_blocked: bool, extras: DeviceExtras | None,
-             today: date | None = None) -> BuybackEstimate:
-    """issues: the RatedIssue list from recommendations.rated_issues."""
+             today: date | None = None, battery_health: float | None = None) -> BuybackEstimate:
+    """issues: the RatedIssue list from recommendations.rated_issues. battery_health: the % the user read, if any."""
     r = rules()
     assumption = "Percentages marked “app estimate” are this app's assumptions, not shop quotes. Ask a shop for a real offer."
     gate = None
@@ -283,18 +291,37 @@ def estimate(device_type: str, identity: ConfirmedIdentity, country: str, record
     if base is None:
         return BuybackEstimate(status="no_base", notes=["No price for this model was found in this country, so no buyback estimate can be made."])
 
-    groups, group_notes = _groups(issues, extras, device_type, identity, country)
+    groups, group_notes = _groups(issues, extras, device_type, identity, country, battery_health)
     cap = 1 - r["max_total_deduction_pct"] / 100
     floor = Money(min=base.min * cap, max=base.max * cap, currency=currency)
     value = base
     lines: list[BuybackLine] = []
     for label, detail, pct, issue_ids in groups:
         shop = [rec for rec in records if rec.price_type == "deduction" and rec.applies_to in issue_ids and rec.match_level in CALC_MATCH]
+        points = None
+        if pct == BATTERY_POINTS:
+            ref = r["battery_per_point"]["reference_pct"]
+            points = round(battery_health) - ref
+            if points > 0:
+                shop = []  # a shop's deduction for a worn battery does not apply to a good one
         if shop:
             ded = _span(shop, currency)
+            if points is not None:
+                detail = f"Battery health {battery_health:g}%."
             value = Money(min=max(value.min - ded.max, floor.min), max=max(value.max - ded.min, floor.max), currency=currency)
             lines.append(BuybackLine(label=label, detail=f"{detail} Shops publish a deduction of {ded.min:,.0f}–{ded.max:,.0f} {currency}.",
                                      basis="shop", percent=None, value_after=_rounded(value)))
+        elif points is not None:
+            low, high = (x / 100 * abs(points) for x in r["battery_per_point"]["pct_of_base_per_point"])
+            if points < 0:
+                value = Money(min=max(value.min - base.min * high, floor.min), max=max(value.max - base.max * low, floor.max), currency=currency)
+            else:
+                value = Money(min=value.min + base.min * low, max=value.max + base.max * high, currency=currency)
+            n, word, sign = abs(points), ("below" if points < 0 else "above"), ("−" if points < 0 else "+")
+            detail = (f"Battery health {battery_health:g}% is {n} point{'s' if n != 1 else ''} {word} {ref}%: "
+                      f"{sign}{base.min * low:,.0f} to {sign}{base.max * high:,.0f} {currency} "
+                      f"({r['battery_per_point']['pct_of_base_per_point'][0]:g}–{r['battery_per_point']['pct_of_base_per_point'][1]:g}% of the base price per point).")
+            lines.append(BuybackLine(label=label, detail=detail, basis="rule", percent=None, value_after=_rounded(value)))
         else:
             keep = 1 - pct / 100
             value = Money(min=max(value.min * keep, floor.min), max=max(value.max * keep, floor.max), currency=currency)
