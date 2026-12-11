@@ -1,4 +1,4 @@
-import { ImagePlus, RefreshCw, Trash2 } from 'lucide-react'
+import { ImagePlus, RefreshCw, Trash2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { DETAIL_SLOT, deviceById } from '../../content/devices'
 import { preparePhoto, preparePhotos } from '../../lib/photos'
@@ -65,11 +65,14 @@ export function PhotoUploader() {
         filled and that photos are usable; it cannot confirm that a photo really shows the named view.
       </p>
 
-      <Notice>
-        {state.deviceType === 'mobile'
-          ? 'Before you take the photos: take the phone out of its case and remove any cover or sticker that hides the body. A case hides scratches, dents and cracks, so the result would be wrong.'
-          : 'Before you take the photos: remove any cover, sleeve or skin that hides the body. A cover hides scratches, dents and cracks, so the result would be wrong.'}
-      </Notice>
+      <p role="note" className="flex items-start gap-2.5 rounded-md border border-yellow-400 bg-yellow-100 px-4 py-3 text-[15px] leading-relaxed text-ink">
+        <TriangleAlert aria-hidden className="mt-[3px] size-4 shrink-0 text-warning" />
+        <span>
+          {state.deviceType === 'mobile'
+            ? 'Before you take the photos: take the phone out of its case and remove any cover or sticker that hides the body. A case hides scratches, dents and cracks, so the result would be wrong.'
+            : 'Before you take the photos: remove any cover, sleeve or skin that hides the body. A cover hides scratches, dents and cracks, so the result would be wrong.'}
+        </span>
+      </p>
 
       <ul className="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2" aria-label="Required views">
         {device.views.map((view) => {

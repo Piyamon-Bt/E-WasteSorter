@@ -13,7 +13,7 @@ import {
 import { effectiveObservation, hasOpenRisk, isWithdrawn } from '../../lib/observations'
 import { useAssessment } from '../../state/AssessmentContext'
 import { useNavigation } from '../../state/Navigation'
-import type { ActionOption, Money, ProviderIssue, Ranking } from '../../types/api'
+import type { ActionOption, ProviderIssue, Ranking } from '../../types/api'
 import { Button } from '../ui/Button'
 import { toneClasses, type Tone } from '../../lib/tones'
 import { StatusPill } from '../ui/StatusPill'
@@ -98,20 +98,8 @@ function missingPrices(options: ActionOption[], ranking: Ranking): string[] {
 }
 
 function OptionCard({ option, badges }: { option: ActionOption; badges: string[] }) {
-  // The saving is (price of a similar used device − repair cost), so the used-device price can be worked back out.
-  const replacement: Money | null =
-    option.action === 'repair_then_reuse' && option.avoided_cost && option.repair_cost
-      ? {
-          min: option.avoided_cost.min + option.repair_cost.max,
-          max: option.avoided_cost.max + option.repair_cost.min,
-          currency: option.avoided_cost.currency,
-        }
-      : null
-  // "Fix it and keep it": repairing can cost more than buying a similar used device. Say so instead of a minus sign.
-  const costsMore = !!option.avoided_cost && option.avoided_cost.max < 0
-  const extra = option.avoided_cost
-    ? { min: -option.avoided_cost.max, max: -option.avoided_cost.min, currency: option.avoided_cost.currency }
-    : null
+  // Fix it and keep it earns no cash, so its card shows only what the repair costs.
+  const fixAndKeep = option.action === 'repair_then_reuse'
   const isSale = option.action === 'resell_as_is' || option.action === 'repair_then_resell'
   const status = financialStatus[option.financial_status]
   const Icon = actionIcons[option.action]
@@ -137,23 +125,23 @@ function OptionCard({ option, badges }: { option: ActionOption; badges: string[]
       <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-2 rounded-md bg-faint px-4 py-3">
         <div>
           <p className="flex items-center gap-1 text-[13px] text-muted">
-            {isSale ? 'You keep' : option.action === 'recycle' ? 'Value' : costsMore ? 'Repair costs more than a similar used device by' : 'You save (not cash)'}
-            <InfoTip term={isSale ? 'net' : 'avoided_cost'} label={isSale ? 'You keep' : 'You save'} />
+            {fixAndKeep ? 'Repair cost' : isSale ? 'You keep' : option.action === 'recycle' ? 'Value' : 'You save (not cash)'}
+            {!fixAndKeep && <InfoTip term={isSale ? 'net' : 'avoided_cost'} label={isSale ? 'You keep' : 'You save'} />}
           </p>
-          {(isSale ? option.net_proceeds : option.avoided_cost) ? (
+          {(fixAndKeep ? option.repair_cost : isSale ? option.net_proceeds : option.avoided_cost) ? (
             <p className="text-[22px] font-semibold text-ink tabular-nums">
-              {formatMoney(isSale ? option.net_proceeds : costsMore ? extra : option.avoided_cost)}
+              {formatMoney(fixAndKeep ? option.repair_cost : isSale ? option.net_proceeds : option.avoided_cost)}
+              {fixAndKeep && !option.repair_cost_complete && <span className="text-[13px] font-normal text-muted"> (incomplete)</span>}
             </p>
           ) : (
             <p className="text-[15px] text-muted">Not enough price data</p>
           )}
         </div>
-        {(isSale || option.action.startsWith('repair')) && (
+        {isSale && (
           <p className="pb-1 text-[13px] text-muted tabular-nums">
             {isSale && <>Sale {formatMoney(option.gross_sale)}</>}
             {option.action.startsWith('repair') && (
               <>
-                {replacement && <>Similar used device {formatMoney(replacement)} − </>}
                 {isSale ? ' − ' : ''}Repair {formatMoney(option.repair_cost)}
                 {option.repair_cost && !option.repair_cost_complete && ' (incomplete)'}
               </>
@@ -203,12 +191,12 @@ function OptionCard({ option, badges }: { option: ActionOption; badges: string[]
         </p>
       )}
 
+      {option.sale_channels.length > 0 && (
       <details className="mt-2 text-[14px]">
-        <summary className="min-h-9 cursor-pointer py-1 text-accent">More details</summary>
+        <summary className="min-h-9 cursor-pointer py-1 text-accent">Prices found</summary>
         <div className="space-y-3 pt-1">
           {option.sale_channels.length > 0 && (
             <div>
-              <p className="text-[13px] text-muted">Prices found</p>
               <ul className="mt-1 space-y-0.5 text-ink">
                 {option.sale_channels.map((c) => {
                   const PIcon = priceTypeIcons[c.price_type]
@@ -226,25 +214,9 @@ function OptionCard({ option, badges }: { option: ActionOption; badges: string[]
               </ul>
             </div>
           )}
-          {[
-            ['Before you do this', option.prerequisites.slice(1)],
-            ['Keep in mind', option.tradeoffs],
-            ['Not certain', option.uncertainty],
-          ].map(([title, items]) =>
-            (items as string[]).length ? (
-              <div key={title as string}>
-                <p className="text-[13px] text-muted">{title as string}</p>
-                <ul className="mt-1 space-y-1 text-ink">
-                  {(items as string[]).map((x) => (
-                    <li key={x}>– {x}</li>
-                  ))}
-                </ul>
-              </div>
-            ) : null,
-          )}
-          <p className="text-[13px] text-muted">{option.financial_note}</p>
         </div>
       </details>
+      )}
     </li>
   )
 }
@@ -309,14 +281,6 @@ function RankingList({ title, ranking, options = [] }: { title: string; ranking:
           <p className="mt-1 text-muted">Ask a nearby shop from the list below, or use “Search again”.</p>
         </div>
       )}
-      <details className="mt-2 text-[13px] text-muted">
-        <summary className="min-h-9 cursor-pointer py-1 text-accent">How this order is worked out</summary>
-        <ul className="space-y-1">
-          {ranking.explanation.map((e) => (
-            <li key={e}>{e}</li>
-          ))}
-        </ul>
-      </details>
     </div>
   )
 }
