@@ -25,7 +25,7 @@ function countStatuses(statuses: CheckStatus[]) {
 /** Value shown for an option in the "best option" cards: cash for sales, avoided cost for reuse. */
 function optionValue(o: ActionOption | undefined) {
   if (!o) return null
-  if (o.net_proceeds) return { amount: formatMoney(o.net_proceeds), label: 'You get about' }
+  if (o.net_proceeds) return { amount: formatMoney(o.net_proceeds), label: 'You get about', negative: o.net_proceeds.min < 0 }
   return null
 }
 
@@ -120,7 +120,7 @@ export function ResultsGlance() {
                     {value && (
                       <p className="mt-2 text-[15px] text-ink">
                         <span className="text-muted">{value.label} </span>
-                        <span className="text-[18px] font-semibold">{value.amount}</span>
+                        <span className={`text-[18px] font-semibold ${value.negative ? 'text-danger' : ''}`}>{value.amount}</span>
                       </p>
                     )}
                     {key === 'fin' && (

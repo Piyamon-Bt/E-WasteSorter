@@ -142,7 +142,11 @@ function OptionCard({ option, badges }: { option: ActionOption; badges: string[]
             {!fixAndKeep && <InfoTip term={isSale ? 'net' : 'avoided_cost'} label={isSale ? 'You keep' : 'You save'} />}
           </p>
           {(fixAndKeep ? option.repair_cost : isSale ? option.net_proceeds : option.avoided_cost) ? (
-            <p className="text-[22px] font-semibold text-ink tabular-nums">
+            <p
+              className={`text-[22px] font-semibold tabular-nums ${
+                fixAndKeep || (isSale && option.net_proceeds && option.net_proceeds.min < 0) ? 'text-danger' : 'text-ink'
+              }`}
+            >
               {formatMoney(fixAndKeep ? option.repair_cost : isSale ? option.net_proceeds : option.avoided_cost)}
               {fixAndKeep && !option.repair_cost_complete && <span className="text-[13px] font-normal text-muted"> (incomplete)</span>}
             </p>
@@ -154,10 +158,10 @@ function OptionCard({ option, badges }: { option: ActionOption; badges: string[]
           <p className="pb-1 text-[13px] text-muted tabular-nums">
             {isSale && <>Sale {formatMoney(option.gross_sale)}</>}
             {option.action.startsWith('repair') && (
-              <>
+              <span className={option.repair_cost ? 'text-danger' : ''}>
                 {isSale ? ' − ' : ''}Repair {formatMoney(option.repair_cost)}
                 {option.repair_cost && !option.repair_cost_complete && ' (incomplete)'}
-              </>
+              </span>
             )}
           </p>
         )}
@@ -170,7 +174,7 @@ function OptionCard({ option, badges }: { option: ActionOption; badges: string[]
             {option.repair_cost_parts.map((p) => (
               <li key={p.title}>
                 <span className="font-medium">{p.title}:</span>{' '}
-                <span className="tabular-nums">{p.cost ? formatMoney(p.cost) : 'no price found'}</span>
+                <span className={`tabular-nums ${p.cost ? 'text-danger' : ''}`}>{p.cost ? formatMoney(p.cost) : 'no price found'}</span>
                 {p.cost && <span className="text-muted"> · {p.basis}</span>}
                 {p.sources.length > 0 && (
                   <span className="text-muted">
@@ -274,7 +278,12 @@ function RankingList({ title, ranking, options = [] }: { title: string; ranking:
             {ranking.conditional.map((a) => (
               <li key={a}>
                 {actionLabels[a]}
-                {amount(a) && <span className="text-muted tabular-nums"> · about {amount(a)}</span>}
+                {amount(a) && (
+                  <span className={`tabular-nums ${(options.find((x) => x.action === a)?.net_proceeds?.min ?? 0) < 0 ? 'text-danger' : 'text-muted'}`}>
+                    {' '}
+                    · about {amount(a)}
+                  </span>
+                )}
               </li>
             ))}
           </ol>
