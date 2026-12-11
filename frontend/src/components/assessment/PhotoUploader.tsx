@@ -60,11 +60,6 @@ export function PhotoUploader() {
 
   return (
     <div className="space-y-10">
-      <p className="text-[15px] text-muted">
-        Assign each photo to its view. JPG, PNG, WebP or HEIC (iPhone), up to 10 MB each. The app checks that every slot is
-        filled and that photos are usable; it cannot confirm that a photo really shows the named view.
-      </p>
-
       <div role="note" className="flex items-start gap-2.5 rounded-md border border-yellow-400 bg-yellow-100 px-4 py-3 text-[15px] leading-relaxed text-ink">
         <TriangleAlert aria-hidden className="mt-[3px] size-4 shrink-0 text-warning" />
         <span>
