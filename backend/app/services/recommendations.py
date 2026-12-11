@@ -143,7 +143,7 @@ def _mid(m: Money) -> float:
 
 
 def _money_text(m: Money | None) -> str:
-    return f"{m.currency} {m.min:,.0f}–{m.max:,.0f}" if m else "insufficient data"
+    return f"{m.currency} {m.min:,.0f} to {m.max:,.0f}" if m else "insufficient data"
 
 
 # ---- Repair cost ----

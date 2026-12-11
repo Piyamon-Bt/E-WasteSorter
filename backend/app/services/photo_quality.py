@@ -162,7 +162,7 @@ def assess(image: Image.Image, view: str, device_type: str | None, use_models: b
         result.update(sharpness=round(sharp, 3), blur_type=kind if worst < SHARP_PASS else "none")
         checked.append("sharpness model")
         how = ("Hold the camera and the device steady, and use more light."
-               if kind == "motion" else "Tap the device on screen to focus, and keep at least 10–15 cm away.")
+               if kind == "motion" else "Tap the device on screen to focus, and keep at least 10 to 15 cm away.")
         if sharp < SHARP_RETAKE:
             reasons_retake.append(f"The photo is too blurry to inspect ({'motion blur' if kind == 'motion' else 'out of focus'}). {how}")
         elif sharp < SHARP_PASS:

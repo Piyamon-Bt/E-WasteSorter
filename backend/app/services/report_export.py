@@ -27,7 +27,7 @@ PRICE_TYPE_LABELS = {
 def _money(m: Money | None) -> str:
     if m is None:
         return "Insufficient data"
-    return f"{m.currency} {m.min:,.0f} – {m.max:,.0f}"
+    return f"{m.currency} {m.min:,.0f} to {m.max:,.0f}"
 
 
 def _cell(text: str | None) -> str:
@@ -144,7 +144,7 @@ def build_report(snap: AssessmentSnapshot, rec: RecommendationResult | None) -> 
             for r in p.records:
                 tag = " (SIMULATED)" if r.simulated else ""
                 add(
-                    f"| {PRICE_TYPE_LABELS[r.price_type]} | {_cell(r.item)} | {r.currency} {r.amount_min:,.0f}–{r.amount_max:,.0f} "
+                    f"| {PRICE_TYPE_LABELS[r.price_type]} | {_cell(r.item)} | {r.currency} {r.amount_min:,.0f} to {r.amount_max:,.0f} "
                     f"({r.market}) | {r.device_state} / {r.condition_grade} / {r.part_quality}{f' (for {r.applies_to})' if r.applies_to else ''} | {r.match_level}: {_cell(r.matching_conditions)} "
                     f"| [{_cell(r.source_title) or 'source'}{tag}]({r.source_url}) | {r.retrieved_at:%Y-%m-%d} | {_cell(r.limitations)} |"
                 )

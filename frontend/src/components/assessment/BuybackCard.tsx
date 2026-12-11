@@ -2,7 +2,7 @@ import { Store } from "lucide-react";
 import { formatMoney } from "../../content/labels";
 import type { BuybackEstimate, Money } from "../../types/api";
 
-/** What one step took off (or added to) the price before it, e.g. "− THB 10 – 20". */
+/** What one step took off (or added to) the price before it, e.g. "− THB 10 to 20". */
 function change(before: Money, after: Money) {
   const a = Math.abs(before.min - after.min);
   const b = Math.abs(before.max - after.max);

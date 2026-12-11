@@ -101,6 +101,8 @@ function OptionCard({ option, badges }: { option: ActionOption; badges: string[]
   // Fix it and keep it earns no cash, so its card shows only what the repair costs.
   const fixAndKeep = option.action === 'repair_then_reuse'
   const isSale = option.action === 'resell_as_is' || option.action === 'repair_then_resell'
+  // Keep using it shows no money: it says whether the device is still fit to use.
+  const keep = option.action === 'reuse'
   const status = financialStatus[option.financial_status]
   const Icon = actionIcons[option.action]
   return (
@@ -116,13 +118,24 @@ function OptionCard({ option, badges }: { option: ActionOption; badges: string[]
               {b}
             </span>
           ))}
-          <StatusPill tone={status.tone}>{status.label}</StatusPill>
-          <InfoTip term="estimate" label={status.label} />
+          {!keep && (
+            <>
+              <StatusPill tone={status.tone}>{status.label}</StatusPill>
+              <InfoTip term="estimate" label={status.label} />
+            </>
+          )}
         </div>
       </div>
       <p className="mt-1 text-[15px] text-ink">{option.summary}</p>
 
-      <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-2 rounded-md bg-faint px-4 py-3">
+      {keep && (
+        <p className="mt-3 rounded-md bg-faint px-4 py-3 text-[15px] font-medium text-ink">
+          {option.prerequisites.length === 0
+            ? 'Still in good condition. You can keep using it.'
+            : 'It still works, so you can keep using it, but check the problems found first.'}
+        </p>
+      )}
+      <div className={`mt-3 flex flex-wrap items-end gap-x-6 gap-y-2 rounded-md bg-faint px-4 py-3 ${keep ? 'hidden' : ''}`}>
         <div>
           <p className="flex items-center gap-1 text-[13px] text-muted">
             {fixAndKeep ? 'Repair cost' : isSale ? 'You keep' : option.action === 'recycle' ? 'Value' : 'You save (not cash)'}

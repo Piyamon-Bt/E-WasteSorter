@@ -164,7 +164,7 @@ def base_price(device_type: str, identity: ConfirmedIdentity, records: list[Pric
         spread = f", from {lo:,.0f} to {hi:,.0f}" if n > 1 else ""
         return (Money(min=v, max=v, currency=currency),
                 f"Average resale price for a working device ({_sites(n)}{spread}) × {ratio:g}.",
-                [f"No buyback offer was found, so the average resale price was scaled by {ratio:g}: shops usually pay about 70–85% of the resale price."]
+                [f"No buyback offer was found, so the average resale price was scaled by {ratio:g}: shops usually pay about 70 to 85% of the resale price."]
                 + (one if n == 1 else []))
     if extras and extras.launch_price and extras.release_year and currency:
         years = max(0.0, ((today or date.today()).year - extras.release_year))
@@ -337,7 +337,7 @@ def estimate(device_type: str, identity: ConfirmedIdentity, country: str, record
             if points is not None:
                 detail = f"Battery health {battery_health:g}%."
             value = Money(min=max(value.min - ded.max, floor.min), max=max(value.max - ded.min, floor.max), currency=currency)
-            lines.append(BuybackLine(label=label, detail=f"{detail} Shops publish a deduction of {ded.min:,.0f}–{ded.max:,.0f} {currency}.",
+            lines.append(BuybackLine(label=label, detail=f"{detail} Shops publish a deduction of {ded.min:,.0f} to {ded.max:,.0f} {currency}.",
                                      basis="shop", percent=None, value_after=_rounded(value)))
         elif points is not None:
             low, high = (x / 100 * abs(points) for x in r["battery_per_point"]["pct_of_base_per_point"])
@@ -348,7 +348,7 @@ def estimate(device_type: str, identity: ConfirmedIdentity, country: str, record
             n, word, sign = abs(points), ("below" if points < 0 else "above"), ("−" if points < 0 else "+")
             detail = (f"Battery health {battery_health:g}% is {n} point{'s' if n != 1 else ''} {word} {ref}%: "
                       f"{sign}{base.min * low:,.0f} to {sign}{base.max * high:,.0f} {currency} "
-                      f"({r['battery_per_point']['pct_of_base_per_point'][0]:g}–{r['battery_per_point']['pct_of_base_per_point'][1]:g}% of the base price per point).")
+                      f"({r['battery_per_point']['pct_of_base_per_point'][0]:g} to {r['battery_per_point']['pct_of_base_per_point'][1]:g}% of the base price per point).")
             lines.append(BuybackLine(label=label, detail=detail, basis="rule", percent=None, value_after=_rounded(value)))
         else:
             keep = 1 - pct / 100

@@ -39,7 +39,7 @@ def test_buyback_offer_is_the_base_and_no_issues_means_no_deduction():
 def test_resale_price_is_scaled_when_no_buyback_offer():
     est = run([record("asking_price", 10000, 12000)])
     assert (est.base.min, est.base.max) == (8300, 8300)  # average 11,000 × 0.75, rounded to 100
-    assert any("70–85%" in n for n in est.notes)
+    assert any("70 to 85%" in n for n in est.notes)
 
 
 def test_lower_grade_source_prices_are_not_used_as_the_base():

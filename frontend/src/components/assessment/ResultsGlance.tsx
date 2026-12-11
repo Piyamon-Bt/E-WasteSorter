@@ -26,7 +26,6 @@ function countStatuses(statuses: CheckStatus[]) {
 function optionValue(o: ActionOption | undefined) {
   if (!o) return null
   if (o.net_proceeds) return { amount: formatMoney(o.net_proceeds), label: 'You get about' }
-  if (o.avoided_cost) return { amount: formatMoney(o.avoided_cost), label: 'You save (not cash) about' }
   return null
 }
 
