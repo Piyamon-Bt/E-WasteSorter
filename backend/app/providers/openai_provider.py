@@ -96,6 +96,7 @@ Rules:
   published deduction (price_type "deduction", set applies_to to the issue id). Deductions must come from the page, never estimated.
 - For grade D (or a device that does not power on, or is locked to an account), look for "for parts" / broken-device
   buyback offers per device. Scrap prices per kilogram can be mentioned in notes, but are not price records.
+- If a buyback offer is only credit or a discount toward a new purchase, write "trade-in credit only" in limitations. If it is a recycling payout, write "recycling payout" in limitations.
 - For the price of this model in working condition, collect buyback offers and asking prices from as many different shops or
   sites as you can find (aim for at least three different sites of each kind). The app averages them, one value per site.
 - Never adjust a price yourself for the user's condition. Report what the page says; the app does the arithmetic.

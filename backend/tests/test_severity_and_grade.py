@@ -323,8 +323,9 @@ def test_typed_answer_uses_the_local_text_model(client, monkeypatch):
     from app.services import text_model
 
     monkeypatch.setattr(text_model, "classify", lambda text, examples: (3, 0.05))
-    s = ask(client, check_id="touch", replies=["มันกดเองมั่วไปหมด"])["summary"]
-    assert s["suggested_level"] == 3 and s["confidence"] == "medium"
+    monkeypatch.setattr(text_model, "classify", lambda text, examples: (2, 0.05))
+    s = ask(client, check_id="touch", replies=["บางจุดกดไม่ค่อยติด"])["summary"]
+    assert s["suggested_level"] == 2 and s["confidence"] == "medium"
     monkeypatch.setattr(text_model, "classify", lambda text, examples: (None, 0.001))
     s = ask(client, check_id="touch", replies=["hmm not sure, it is odd"], finish=True)["summary"]
     assert s["suggested_level"] is None and s["confidence"] == "low" and "pick it yourself" in s["explanation"]
@@ -500,3 +501,72 @@ def test_where_the_display_problem_is_does_not_raise_the_level(client):
                                      ("Where is the problem?", "Across the whole screen")])
     assert done["summary"]["suggested_level"] == 1
     assert any("Across the whole screen" in d for d in done["summary"]["details"])
+
+
+def test_typed_severe_answer_must_be_confirmed_with_a_tap(client, monkeypatch):
+    from app.services import text_model
+
+    monkeypatch.setattr(text_model, "classify", lambda text, examples: (4, 0.05))
+    q = "What do you see on the screen?"
+    back = _chat(client, "display", [(q, "it shows nothing at all")])
+    assert not back["done"] and "No image" in back["reply"] and "confirm" in back["reply"]
+    # Confirmed with a tap: level 4.
+    done = _chat(client, "display", [(q, "it shows nothing at all"), (back["reply"], "No image"), ("Where is the problem?", "Across the whole screen")])
+    assert done["summary"]["suggested_level"] == 4
+    # Never confirmed: no level is suggested, so the grade and price treat it as unconfirmed.
+    body = {**chat_body(check_id="display", answer="fail"), "finish": True,
+            "messages": [{"role": "assistant", "text": q}, {"role": "user", "text": "it shows nothing at all"}]}
+    s = client.post("/api/checks/chat", json=body).json()["summary"]
+    assert s["suggested_level"] is None and "needing confirmation" in s["explanation"]
+
+
+def ranked(result):
+    return {r.action: r for r in result.ranked}
+
+
+def test_four_options_are_ranked_with_reasons_and_labelled_amounts():
+    # Working device, nothing to repair: keep first, sell second, the repair options are unsuitable and unranked.
+    r = ranked(recommendations.recommend(snapshot_with([record("buyback_offer", 8000, 9000, "working")], all_pass())))
+    assert (r["reuse"].rank, r["resell_as_is"].rank) == (1, 2)
+    assert r["reuse"].keeps_in_use and r["resell_as_is"].best_for_money
+    assert r["resell_as_is"].amount_label == "Shop buyback offer"
+    assert r["repair_then_reuse"].status == r["repair_then_resell"].status == "unsuitable"
+    assert r["repair_then_resell"].rank is None and r["repair_then_resell"].amount is None
+
+    # Screen fails at level 3 and the repair costs more than a working one sells for.
+    answers = all_pass(display=CheckResponse(check_id="display", answer="fail", level=3))
+    records = [record("buyback_offer", 1000, 1000, "working"),
+               record("repair_quote", 6000, 6000, "not_applicable").model_copy(update={"scenario_id": "display_panel"})]
+    result = recommendations.recommend(snapshot_with(records, answers))
+    r = ranked(result)
+    assert r["reuse"].status == "unsuitable" and "level 3" in r["reuse"].reason
+    assert result.ranked[0].action == "resell_as_is" and r["resell_as_is"].amount_label == "Estimated shop buyback"
+    loss = r["repair_then_resell"]
+    assert loss.amount_label == "Estimated loss" and loss.amount_kind == "loss" and (loss.amount.min, loss.amount.max) == (5000, 5000)
+    assert loss.rank == max(x.rank for x in result.ranked if x.rank)
+
+
+def test_asking_price_is_labelled_as_a_reference_and_pending_checks_are_named():
+    answers = [a for a in all_pass() if a.check_id != "touch"]
+    r = ranked(recommendations.recommend(snapshot_with([record("asking_price", 9000, 9000, "working")], all_pass())))
+    assert r["resell_as_is"].amount_label in ("Reference asking price", "Estimated shop buyback")
+    top = recommendations.recommend(snapshot_with([record("buyback_offer", 8000, 9000, "working")], answers)).ranked[0]
+    assert "Not checked yet" in top.reason and "Touch" in top.reason
+
+
+def test_trade_in_credit_is_not_used_as_the_buyback_baseline():
+    credit = record("buyback_offer", 1500, 1500, "working").model_copy(update={
+        "source_title": "Trade-in", "limitations": "Trade-in credit only, as a discount toward a new iPhone.", "source_url": "https://a.example/t"})
+    assert price_research.offer_kind(credit) == "trade_in_credit"
+    cash = record("buyback_offer", 8000, 8000, "working").model_copy(update={"source_title": "รับซื้อมือถือ เงินสด"})
+    assert price_research.offer_kind(cash) == "cash"
+    credit = credit.model_copy(update={"offer_kind": "trade_in_credit"})
+    est = recommendations.recommend(snapshot_with([credit, cash], all_pass())).buyback
+    assert est.base.min == 8000  # not the average of 1,500 and 8,000
+    assert recommendations.recommend(snapshot_with([credit], all_pass())).buyback.status == "no_base"
+
+
+def test_a_business_is_a_buyback_shop_only_with_supporting_evidence():
+    from app.services.local_services import category_evidence
+    assert category_evidence("ร้านรับซื้อมือถือมือสอง", "buyback")
+    assert category_evidence("Sunshine Primary School", "buyback") is None

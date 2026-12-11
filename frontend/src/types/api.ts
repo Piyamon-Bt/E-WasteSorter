@@ -316,6 +316,8 @@ export interface PriceRecord {
   simulated: boolean
   condition_grade: Grade | 'unspecified'
   applies_to: string | null
+  /** What a buyback offer really pays. Only cash offers count as the shop buyback baseline. */
+  offer_kind: 'cash' | 'trade_in_credit' | 'recycling_payout'
 }
 
 /** One repair intervention; `needs` lists every finding it might address (priced once). */
@@ -354,6 +356,8 @@ export interface LocalService {
   distance_kind: 'straight_line' | null
   relevance: string
   simulated: boolean
+  /** What supports the category; null = only a search match. */
+  evidence: string | null
 }
 
 export interface ServicesResult {
@@ -426,7 +430,24 @@ export interface Ranking {
   complete: boolean
 }
 
+/** One of the four things a user can do with the device, in recommendation order. */
+export interface RankedOption {
+  action: Action
+  status: 'ranked' | 'unsuitable' | 'not_evaluated'
+  rank: number | null
+  reason: string
+  amount_label: string
+  /** Always positive; amount_kind says whether it is money in or out. */
+  amount: Money | null
+  amount_kind: 'gain' | 'cost' | 'loss' | 'mixed' | 'none'
+  amount_note: string
+  best_for_money: boolean
+  keeps_in_use: boolean
+}
+
 export interface RecommendationResult {
+  ranked: RankedOption[]
+  headline_note: string
   options: ActionOption[]
   financial_ranking: Ranking
   resource_ranking: Ranking

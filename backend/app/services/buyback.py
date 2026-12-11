@@ -107,7 +107,7 @@ def os_supported(device_type: str, identity: ConfirmedIdentity) -> tuple[str, st
 # ---- Base price ----
 
 def _top_condition(records: list[PriceRecord], price_type: str) -> list[PriceRecord]:
-    return [r for r in records if r.price_type == price_type and r.device_state == "working"
+    return [r for r in records if r.price_type == price_type and r.device_state == "working" and r.offer_kind == "cash"
             and r.match_level in CALC_MATCH and r.condition_grade in ("A", "unspecified")]
 
 

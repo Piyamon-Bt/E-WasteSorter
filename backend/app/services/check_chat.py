@@ -96,22 +96,31 @@ def chat(req: CheckChatRequest) -> CheckChatResult:
             continue  # still a question, not an answer: leave it out of the notes
         if way == "unclear" and can_ask and len(replies) <= MAX_REASKS:
             return result(f"I couldn't tell from that. Which of these is closest? {q.question}", options)
+        if way == "text" and level is not None and level >= 3:
+            # Typed words read as a major or severe fault are never taken on trust: the user confirms with a tap.
+            if can_ask and len(replies) <= MAX_REASKS:
+                return result(f"I read that as “{CHECK_SCALE[check.id].anchors[level].rstrip('.')}”. "
+                              f"Tap the answer that matches to confirm. {q.question}", options)
+            level, way = None, "unconfirmed"
         ways.add(way)
         if level is not None:
             levels.append(level)
         details.append(f"{q.question.rstrip('?')}: {reply.strip()}"[:200])
         if cause:
             causes.append(cause)
-    suggested = max(levels) if levels else None
+    suggested = max(levels) if levels and "unconfirmed" not in ways else None
     if suggested and check.id in CHECK_NEEDS and not causes:
         causes = [SCENARIOS[s][0] for s in CHECK_NEEDS[check.id][1]]
-    if suggested is None and "unclear" in ways:
+    if "unconfirmed" in ways:
+        explanation = ("What you typed sounds like a serious fault, but it was not confirmed. It is recorded as needing "
+                       "confirmation: pick the level yourself in the level guide.")
+    elif suggested is None and "unclear" in ways:
         explanation = "We couldn't tell the level from your words. Please pick it yourself in the level guide."
     elif suggested is None:
         explanation = "Not enough answers to suggest a level."
     else:
         explanation = f"Based on your answers: {CHECK_SCALE[check.id].anchors[suggested]}"
-    confidence = "low" if "unclear" in ways else "medium" if "text" in ways else "high"
+    confidence = "low" if "unclear" in ways or "unconfirmed" in ways else "medium" if "text" in ways else "high"
     summary = CheckSummary(suggested_level=suggested, details=details[:10], likely_causes=causes[:5],
                            explanation=explanation, confidence=confidence)
     return result("Thanks, here is what I noted.", summary=summary)

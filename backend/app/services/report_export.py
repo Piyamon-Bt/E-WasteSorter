@@ -219,6 +219,17 @@ def build_report(snap: AssessmentSnapshot, rec: RecommendationResult | None) -> 
         for c in rec.conditional_findings:
             add(f"- {c}")
         add("")
+        if rec.ranked:
+            add("### Recommendation order")
+            if rec.headline_note:
+                add(rec.headline_note)
+            titles = {"reuse": "Keep using it", "resell_as_is": "Sell it as it is", "repair_then_reuse": "Fix it and keep it",
+                      "repair_then_resell": "Fix it, then sell"}
+            for r in rec.ranked:
+                where = f"{r.rank}." if r.rank else ("- Not suitable:" if r.status == "unsuitable" else "- Could not be evaluated:")
+                amount = f" {r.amount_label}: {_money(r.amount)}." if r.amount else (f" {r.amount_label}." if r.amount_label else "")
+                add(f"{where} {titles[r.action]} — {r.reason}{amount}{(' ' + r.amount_note) if r.amount_note else ''}")
+            add("")
         for o in rec.options:
             add(f"### {o.title}")
             add(o.summary)

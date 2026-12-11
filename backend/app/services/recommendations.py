@@ -25,6 +25,7 @@ from ..schemas.common import Money
 from ..schemas.market import PriceRecord, RepairScenario
 from ..schemas.market import PriceIssue
 from ..schemas.recommendation import (
+    RankedOption,
     ActionOption,
     RepairCostPart,
     SourceLink,
@@ -285,6 +286,7 @@ def channel_estimates(records: list[PriceRecord], state: str, currency: str) -> 
     out = []
     for t in CHANNEL_PRIORITY:
         recs = [r for r in records if r.price_type == t and r.device_state == state and r.match_level in CALC_MATCH
+                and r.offer_kind == "cash"  # trade-in credit and recycling payouts are not what a shop pays in cash
                 # A page that grades the device A is not evidence for a faulty device, and D not for a working one.
                 and not (state == "damaged_or_faulty" and r.condition_grade == "A")
                 and not (state == "working" and r.condition_grade == "D")]
@@ -314,7 +316,8 @@ def graded_channels(records: list[PriceRecord], device_grade: str, currency: str
     """Sale channels for devices the source pages themselves grade the same as this device."""
     out = []
     for t in CHANNEL_PRIORITY:
-        recs = [r for r in records if r.price_type == t and r.condition_grade == device_grade and r.match_level in CALC_MATCH]
+        recs = [r for r in records if r.price_type == t and r.condition_grade == device_grade and r.match_level in CALC_MATCH
+                and r.offer_kind == "cash"]
         if recs:
             out.append(SaleChannelEstimate(price_type=t, device_state=f"grade {device_grade}", range=_span(recs, currency),
                                            records=len(recs), used_for_calculation=False,
@@ -649,7 +652,7 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
     def price_origin(chosen: SaleChannelEstimate | None) -> dict:
         """Where a sale option's price comes from: the channel's pages, or the app's buyback estimate."""
         if chosen:
-            recs = [r for r in records if r.price_type == chosen.price_type and r.device_state == chosen.device_state
+            recs = [r for r in records if r.price_type == chosen.price_type and r.device_state == chosen.device_state and r.offer_kind == "cash"
                     and r.match_level in CALC_MATCH and r.source_url]
             n = len({r.source_url for r in recs}) or chosen.records
             return {"price_basis": f"{CHANNEL_LABELS[chosen.price_type].capitalize()} for a "
@@ -827,6 +830,118 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
                   f"{'' if financial.order else ' (conditional)'}, while {TITLES[resource.order[0]]} extends the "
                   "device's life the most. There is no universal weighting between money and resource use; choose what matters to you.")
 
+    # ---- The four options in one recommendation order (what the Results page leads with) ----
+    by_action = {o.action: o for o in options}
+    pos = lambda m: Money(min=min(abs(m.min), abs(m.max)), max=max(abs(m.min), abs(m.max)), currency=m.currency)  # noqa: E731
+    sale_label = {"buyback_offer": "Shop buyback offer", "completed_sale": "Recent sale price", "asking_price": "Reference asking price"}
+    worst = max((o for o in (func.outcomes if func else []) if o.status == "fail" and (o.level or 0) >= 3),
+                key=lambda o: o.level or 0, default=None)
+    minor = [o.label for o in (func.outcomes if func else []) if o.status == "fail" and o.level is not None]
+    unrated = [o.label for o in (func.outcomes if func else []) if o.status == "fail" and o.level is None]
+    pending = [o.label for o in (func.outcomes if func else []) if o.status in ("unsure", "unable", "not_answered")]
+    fixes = ", ".join(dict.fromkeys(s.title for s in scenarios)) if scenarios else ""
+    entries: dict[str, RankedOption] = {}
+
+    def entry(action, status, reason, **kw):
+        entries[action] = RankedOption(action=action, status=status, reason=reason, **kw)
+
+    # Keep using it
+    if safety.blocked:
+        entry("reuse", "unsuitable", "A suspected safety risk must be inspected before it is used or charged.")
+    elif power_failed:
+        entry("reuse", "unsuitable", "It does not power on.")
+    elif worst:
+        entry("reuse", "unsuitable", f"{worst.label} failed at level {worst.level}, so it cannot really be used as it is.")
+    else:
+        why = ("Everything you tested works." if works and not accepted_damage
+               else "It works; the damage found does not stop you using it." if works
+               else f"It may still be usable, but how badly it fails is not confirmed for: {', '.join(unrated)}." if unrated
+               else f"It still works with smaller problems ({', '.join(minor)})." if minor
+               else "Nothing you tested failed, but some checks are not done yet.")
+        entry("reuse", "ranked", why, amount_label="No cost", keeps_in_use=True)
+
+    # Repair and keep it
+    keep_fix = by_action.get("repair_then_reuse")
+    if not needs_repair and not safety.blocked:
+        entry("repair_then_reuse", "unsuitable", "Nothing found needs a repair.")
+    elif keep_fix is None or keep_fix.repair_cost is None:
+        entry("repair_then_reuse", "not_evaluated",
+              "The repair needed is unknown until it is inspected." if safety.blocked else "No repair price was found for this fault.")
+    else:
+        entry("repair_then_reuse", "ranked", f"Fixes what is wrong ({fixes}) so you can keep using it.",
+              amount_label="Repair cost", amount=keep_fix.repair_cost, amount_kind="cost", keeps_in_use=True,
+              amount_note="" if keep_fix.repair_cost_complete else "Some repair costs are missing, so the real cost is higher.")
+
+    # Sell as-is
+    sell = by_action.get("resell_as_is")
+    if sell is None:
+        entry("resell_as_is", "unsuitable", "It cannot be sold before the suspected safety risk is inspected.")
+    elif sell.net_proceeds is None:
+        entry("resell_as_is", "not_evaluated",
+              "Finish the functional checks first: the price depends on whether it works." if as_is_state is None
+              else "No price was found for this model in this country.")
+    else:
+        channel = next((c for c in sell.sale_channels if c.used_for_calculation), None)
+        label = sale_label[channel.price_type] if channel else "Estimated shop buyback"
+        note = ("From one listing: a seller's asking price, not what you would be paid." if channel and channel.price_type == "asking_price" and channel.records == 1
+                else "Sellers' asking prices, not what you would be paid." if channel and channel.price_type == "asking_price"
+                else "" if channel else "The app's estimate from the price in top condition minus deductions, not a shop quote.")
+        entry("resell_as_is", "ranked", "No repair needed: a buyer takes it in its current condition.",
+              amount_label=label, amount=sell.net_proceeds, amount_kind="gain", amount_note=note)
+
+    # Repair then sell
+    fix_sell = by_action.get("repair_then_resell")
+    if not needs_repair:
+        entry("repair_then_resell", "unsuitable", "Nothing found needs a repair, so this is the same as selling it as it is.")
+    elif fix_sell is None or fix_sell.net_proceeds is None:
+        entry("repair_then_resell", "not_evaluated",
+              "The repair needed is unknown until it is inspected." if safety.blocked
+              else "No repair price was found." if not (fix_sell and fix_sell.repair_cost)
+              else "No resale price for a working device was found.")
+    else:
+        net = fix_sell.net_proceeds
+        missing = "" if fix_sell.repair_cost_complete else "Some repair costs are missing, so the real result is worse."
+        formula = f"Resale estimate {_money_text(fix_sell.gross_sale)} minus repair {_money_text(fix_sell.repair_cost)}."
+        if net.max <= 0:
+            entry("repair_then_resell", "ranked", "The repair costs more than the device then sells for.",
+                  amount_label="Estimated loss", amount=pos(net), amount_kind="loss", amount_note=" ".join(filter(None, [formula, missing])))
+        elif net.min < 0:
+            entry("repair_then_resell", "ranked", "After the repair it may sell for more than the repair costs, or for less.",
+                  amount_label="Estimated result", amount=None, amount_kind="mixed",
+                  amount_note=" ".join(filter(None, [f"Between a loss of {net.currency} {abs(net.min):,.0f} and a gain of {net.currency} {net.max:,.0f}.", formula, missing])))
+        else:
+            better = sell and sell.net_proceeds and _mid(net) > _mid(sell.net_proceeds)
+            entry("repair_then_resell", "ranked",
+                  "After paying for the repair you still end up with more than selling it as it is." if better
+                  else "After paying for the repair you end up with no more than selling it as it is.",
+                  amount_label="Estimated after repair", amount=net, amount_kind="gain", amount_note=" ".join(filter(None, [formula, missing])))
+
+    # Order: keep the device in use first (the resource ranking), then move down what does not pay.
+    order = [a for a in ("reuse", "repair_then_reuse", "repair_then_resell", "resell_as_is") if entries[a].status == "ranked"]
+    def demote(action, after):
+        if action in order and after in order and order.index(action) < order.index(after):
+            order.remove(action)
+            order.insert(order.index(after) + 1, action)
+    fs, sa = entries["repair_then_resell"], entries["resell_as_is"]
+    if fs.status == "ranked" and sa.status == "ranked" and (fs.amount_kind != "gain" or _mid(fs.amount) <= _mid(sa.amount)):
+        demote("repair_then_resell", "resell_as_is")
+    if "repair_then_reuse" in order and cost and working_value and cost.min >= working_value.range.max:
+        entries["repair_then_reuse"].reason = "The repair costs at least as much as a working one sells for."
+        demote("repair_then_reuse", "resell_as_is")
+    if fs.status == "ranked" and fs.amount_kind == "loss":
+        order.remove("repair_then_resell")
+        order.append("repair_then_resell")
+    for i, a in enumerate(order):
+        entries[a].rank = i + 1
+    if fin_top in entries and entries[fin_top].status == "ranked" and entries[fin_top].amount_kind == "gain":
+        entries[fin_top].best_for_money = True
+    if pending and order:
+        entries[order[0]].reason += f" Not checked yet: {', '.join(pending)}."
+    ranked = [entries[a] for a in order] + [e for a, e in entries.items() if a not in order]
+    headline_note = ("" if order else
+                     "Have the suspected safety risk inspected before doing anything else." if safety.blocked
+                     else "No option can be recommended yet: finish the functional checks or search prices again.")
+
     simulated = any([
         snap.physical.source == "simulated",
         bool(prices and prices.source == "simulated"),
@@ -840,6 +955,7 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
     if simulated:
         disclaimers.insert(0, "DEMO MODE: findings, prices and services are simulated and are not real evidence.")
     return RecommendationResult(
+        ranked=ranked, headline_note=headline_note,
         options=options, financial_ranking=financial, resource_ranking=resource,
         safety_constrained=safety.blocked, conditional_findings=findings,
         rankings_differ=differ, disclaimers=disclaimers,

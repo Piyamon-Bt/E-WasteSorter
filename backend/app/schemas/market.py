@@ -73,6 +73,9 @@ class PriceRecord(BaseModel):
     condition_grade: Grade | Literal["unspecified"] = "unspecified"
     # For deductions: the issue id from the research brief this reduction applies to.
     applies_to: str | None = None
+    # What a buyback offer really pays: cash, credit toward a new purchase, or a recycling payout.
+    # Only "cash" offers are used as the shop buyback baseline (set by services/price_research.py).
+    offer_kind: Literal["cash", "trade_in_credit", "recycling_payout"] = "cash"
 
 
 class ChannelStatus(BaseModel):
@@ -143,6 +146,8 @@ class LocalService(BaseModel):
     distance_kind: Literal["straight_line"] | None
     relevance: str
     simulated: bool
+    # What supports the category (e.g. the business name says it buys used phones). None = only a search match.
+    evidence: str | None = None
 
 
 class ServicesResult(BaseModel):

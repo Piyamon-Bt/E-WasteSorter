@@ -168,7 +168,28 @@ class BuybackEstimate(BaseModel):
     notes: list[str] = []
 
 
+class RankedOption(BaseModel):
+    """One of the four things a user can do with the device, in recommendation order."""
+
+    action: Action
+    # ranked = usable and priced enough to order; unsuitable = not a sensible choice for this device;
+    # not_evaluated = could be sensible, but the evidence to judge it is missing. Only "ranked" has a rank.
+    status: Literal["ranked", "unsuitable", "not_evaluated"]
+    rank: int | None = None
+    reason: str
+    # The one number shown on the card, already labelled for its source ("Estimated shop buyback", "Estimated loss"…).
+    amount_label: str = ""
+    amount: Money | None = None  # always positive; amount_kind says whether it is money in or out
+    amount_kind: Literal["gain", "cost", "loss", "mixed", "none"] = "none"
+    amount_note: str = ""
+    best_for_money: bool = False
+    keeps_in_use: bool = False
+
+
 class RecommendationResult(BaseModel):
+    ranked: list[RankedOption] = []
+    # A short headline for when no option can be ranked (e.g. inspect a safety risk first).
+    headline_note: str = ""
     options: list[ActionOption]
     financial_ranking: Ranking
     resource_ranking: Ranking

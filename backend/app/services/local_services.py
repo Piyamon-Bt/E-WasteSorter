@@ -27,6 +27,23 @@ RELEVANCE = {
     "buyback": "Matched a search for used {device} buyback. Offers are not confirmed.",
     "recycling": "Matched a search for e-waste recycling. Check which devices it accepts.",
 }
+# Words in a business name that support its category. Without one, the place is only a search match.
+EVIDENCE_WORDS = {
+    "buyback": ("รับซื้อ", "มือสอง", "จำนำ", "buy", "used", "second hand", "secondhand", "2nd", "pre-owned", "trade", "pawn", "cash for"),
+    "repair": ("ซ่อม", "repair", "fix", "service", "ศูนย์บริการ", "care"),
+    "recycling": ("รีไซเคิล", "ขยะ", "recycl", "e-waste", "waste", "scrap"),
+}
+EVIDENCE_TEXT = {
+    "buyback": "Its name says it buys or sells used devices.",
+    "repair": "Its name says it does repairs or service.",
+    "recycling": "Its name says it handles recycling or waste.",
+}
+
+
+def category_evidence(name: str, category: str) -> str | None:
+    return EVIDENCE_TEXT[category] if any(w in name.casefold() for w in EVIDENCE_WORDS[category]) else None
+
+
 ATTRIBUTION = "Place data from Google Maps."
 SHOWN_PER_CATEGORY = 5
 # With a pin, ask for more places (same price per request) and keep the nearest, since Google's
@@ -135,8 +152,9 @@ def _to_services(
             if radius is not None and exact > radius:  # the search box's corners reach past the radius
                 continue
             distance = round(exact, 1)
+        name = (place.get("displayName") or {}).get("text", "Unnamed place")
         found.append(LocalService(
-            name=(place.get("displayName") or {}).get("text", "Unnamed place"),
+            name=name, evidence=category_evidence(name, category),
             category=category,
             address=place.get("formattedAddress"),
             phone=place.get("nationalPhoneNumber"),
