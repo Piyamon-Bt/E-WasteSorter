@@ -236,7 +236,7 @@ export function DeviceDetailsForm({ isIphone }: { isIphone: boolean }) {
             className={`${field} tabular-nums`}
           />
         </label>
-        <p className="text-[13px] text-muted sm:col-span-2">Only used when no market price is found for this model.</p>
+        <p className="text-[13px] text-muted sm:col-span-2">Optional. Leave empty in most cases. The app only uses these if it finds no second-hand price for this model: it then estimates the price from the price when new and the age.</p>
       </div>
     </fieldset>
   )

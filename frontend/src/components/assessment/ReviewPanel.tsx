@@ -314,9 +314,10 @@ export function ReviewPanel() {
             actions.confirmReview()
             goToSection('functionality')
           }}
-          disabled={unreviewed.length > 0 || anyFollowUpRunning || state.plan.status === 'processing'}
+          loading={state.plan.status === 'processing'}
+          disabled={unreviewed.length > 0 || anyFollowUpRunning}
         >
-          Continue to functional checks
+          {state.plan.status === 'processing' ? 'Preparing checks…' : 'Continue to functional checks'}
         </Button>
         {unreviewed.length > 0 && (
           <p className="text-[15px] text-muted">Respond to every observation first ({unreviewed.length} left).</p>

@@ -26,6 +26,8 @@ from ..schemas.market import PriceRecord, RepairScenario
 from ..schemas.market import PriceIssue
 from ..schemas.recommendation import (
     ActionOption,
+    RepairCostPart,
+    SourceLink,
     AssessmentSnapshot,
     GradeRequest,
     GradeResponse,
@@ -187,6 +189,28 @@ class RepairCostEstimate:
     cost: Money | None  # range across the fully priced combinations of causes
     complete: bool  # every combination priced with full (non-partial) costs
     notes: list[str] = field(default_factory=list)
+    parts: list[RepairCostPart] = field(default_factory=list)
+
+
+def _cost_part(s: RepairScenario, records: list[PriceRecord], priced: tuple[Money | None, bool, list[str]]) -> RepairCostPart:
+    money, partial, _ = priced
+    rel = [r for r in records if r.scenario_id == s.id and r.match_level in CALC_MATCH
+           and r.price_type in ("repair_quote", "part_price", "repair_labor")]
+    types = {r.price_type for r in rel}
+    if money is None:
+        basis = "no price found"
+    elif partial:
+        basis = "part price only, labour not included"
+    elif "repair_quote" in types:
+        basis = "repair quote (part and labour)"
+    elif s.id == ACCESSORY:
+        basis = "price of the accessory"
+    else:
+        basis = "part price + labour"
+    seen: dict[str, SourceLink] = {}
+    for r in rel if money else []:
+        seen.setdefault(r.source_url, SourceLink(title=r.source_title or r.source_url, url=r.source_url))
+    return RepairCostPart(title=s.title, cost=money, basis=basis, sources=list(seen.values()))
 
 
 def repair_cost(scenarios: list[RepairScenario], records: list[PriceRecord], currency: str) -> RepairCostEstimate:
@@ -213,6 +237,7 @@ def repair_cost(scenarios: list[RepairScenario], records: list[PriceRecord], cur
     cost = Money(min=min(lows), max=max(highs), currency=currency) if lows else None
 
     notes: list[str] = []
+    parts = [_cost_part(s, records, priced[s.id]) for s in scenarios]
     for s in scenarios:
         money, is_partial, s_notes = priced[s.id]
         if money is None:
@@ -234,7 +259,7 @@ def repair_cost(scenarios: list[RepairScenario], records: list[PriceRecord], cur
         notes.append("Range covers only the priced combinations of causes; the real cost could be higher.")
     if partial:
         notes.append("Some costs are partial (labor missing), so the repair cost is incomplete.")
-    return RepairCostEstimate(cost, cost is not None and not unpriced and not partial, notes)
+    return RepairCostEstimate(cost, cost is not None and not unpriced and not partial, notes, parts)
 
 
 def unconfirmed_causes(scenarios: list[RepairScenario]) -> list[str]:
@@ -682,7 +707,8 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
         avoided = _minus(replacement, cost) if replacement and cost else None
         option("repair_then_reuse", "Repair the identified issues, then keep using the device.", prereq=prereq,
                tradeoffs=["Pays repair cost; extends the device's life."], uncertainty=cost_notes + unknown_func,
-               gross_sale=None, repair_cost=cost, repair_cost_complete=estimate.complete, net_proceeds=None, avoided_cost=avoided,
+               gross_sale=None, repair_cost=cost, repair_cost_complete=estimate.complete, repair_cost_parts=estimate.parts,
+               net_proceeds=None, avoided_cost=avoided,
                financial_status="conditional" if avoided else "insufficient",
                financial_note="No sale proceeds. Value is the avoided replacement cost (asking prices) minus the repair cost." + cost_flag)
         chosen = pick(working_channels, basis)
@@ -691,7 +717,7 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
                tradeoffs=["Repair cost is paid before sale; price is not guaranteed."], uncertainty=cost_notes + unknown_func,
                sale_channels=working_channels, sale_basis=chosen.price_type if chosen else None,
                gross_sale=chosen.range if chosen else None, repair_cost=cost, repair_cost_complete=estimate.complete,
-               net_proceeds=net, avoided_cost=None,
+               repair_cost_parts=estimate.parts, net_proceeds=net, avoided_cost=None,
                financial_status=sale_status(chosen, not estimate.complete or bool(repair_gaps)) if net else "insufficient",
                financial_note="Net proceeds = gross sale of a working device minus repair cost. " + basis_note(chosen) + cost_flag)
     elif safety.blocked:

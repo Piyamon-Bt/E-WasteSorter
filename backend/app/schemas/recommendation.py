@@ -67,6 +67,20 @@ class SaleChannelEstimate(BaseModel):
     note: str = ""
 
 
+class SourceLink(BaseModel):
+    title: str
+    url: str
+
+
+class RepairCostPart(BaseModel):
+    """One repair inside the repair cost, and the pages its price came from."""
+
+    title: str
+    cost: Money | None  # None = no price was found for this repair
+    basis: str  # how it was priced, in plain words
+    sources: list[SourceLink] = []
+
+
 class ActionOption(BaseModel):
     action: Action
     title: str
@@ -79,6 +93,7 @@ class ActionOption(BaseModel):
     gross_sale: Money | None
     repair_cost: Money | None
     repair_cost_complete: bool = True
+    repair_cost_parts: list[RepairCostPart] = []
     net_proceeds: Money | None
     avoided_cost: Money | None
     # complete: every input is evidenced on a sale or buyback basis with a complete repair cost.

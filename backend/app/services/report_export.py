@@ -230,6 +230,10 @@ def build_report(snap: AssessmentSnapshot, rec: RecommendationResult | None) -> 
             add(f"- Gross sale: {_money(o.gross_sale)}; repair cost: {_money(o.repair_cost)}"
                 f"{'' if o.repair_cost_complete else ' (incomplete)'}; "
                 f"net proceeds: {_money(o.net_proceeds)}; avoided cost: {_money(o.avoided_cost)}")
+            for part in o.repair_cost_parts:
+                where = ", ".join(src.url for src in part.sources)
+                add(f"- Repair cost — {part.title}: {_money(part.cost) if part.cost else 'no price found'}"
+                    + (f" ({part.basis}; {where})" if part.cost else ""))
             add(f"- {o.financial_note}")
             for x in o.prerequisites:
                 add(f"- Prerequisite: {x}")

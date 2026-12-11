@@ -158,7 +158,7 @@ export function PhotoUploader() {
       </div>
 
       <div className="space-y-3">
-        <Button onClick={analyze} disabled={missing.length > 0 || processing || busy || needsRetake.length > 0}>
+        <Button onClick={analyze} loading={processing} disabled={missing.length > 0 || busy || needsRetake.length > 0}>
           {processing ? 'Analyzing…' : 'Analyze photos'}
         </Button>
         {needsRetake.length > 0 && (

@@ -24,6 +24,7 @@ import { actionIcons, priceTypeIcons } from '../../content/icons'
 import { InfoTip } from '../ui/InfoTip'
 import { GradeCard, RepairAdviceList } from './RepairAdviceList'
 import { Notice } from '../ui/Notice'
+import { Loading } from '../ui/Loading'
 
 function Heading({ children }: { children: string }) {
   return <h3 className="text-[19px] font-medium text-ink">{children}</h3>
@@ -70,6 +71,29 @@ const kindTone: Record<string, Tone> = {
 
 const checkTone = (status: string): Tone =>
   status === 'pass' ? 'good' : status === 'fail' ? 'bad' : status === 'blocked_by_safety' ? 'bad' : 'warn'
+
+function siteName(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}
+
+/** Plain list of the prices that are missing, so the user knows what to ask a shop for. */
+function missingPrices(options: ActionOption[], ranking: Ranking): string[] {
+  const out = new Set<string>()
+  for (const o of options) {
+    for (const p of o.repair_cost_parts) {
+      if (!p.cost) out.add(`A repair price for: ${p.title}`)
+      else if (p.basis.startsWith('part price only')) out.add(`The labour cost for: ${p.title}`)
+    }
+    if (ranking.unranked.includes(o.action) && o.action !== 'recycle' && !o.gross_sale) {
+      out.add(`A sale or buyback price for: ${actionLabels[o.action]}`)
+    }
+  }
+  return [...out]
+}
 
 function OptionCard({ option, badges }: { option: ActionOption; badges: string[] }) {
   const isSale = option.action === 'resell_as_is' || option.action === 'repair_then_resell'
@@ -120,6 +144,37 @@ function OptionCard({ option, badges }: { option: ActionOption; badges: string[]
           </p>
         )}
       </div>
+
+      {option.repair_cost_parts.length > 0 && (
+        <div className="mt-3 text-[13px]">
+          <p className="text-muted">Where the repair cost comes from</p>
+          <ul className="mt-1 space-y-1 text-ink">
+            {option.repair_cost_parts.map((p) => (
+              <li key={p.title}>
+                <span className="font-medium">{p.title}:</span>{' '}
+                <span className="tabular-nums">{p.cost ? formatMoney(p.cost) : 'no price found'}</span>
+                {p.cost && <span className="text-muted"> · {p.basis}</span>}
+                {p.sources.length > 0 && (
+                  <span className="text-muted">
+                    {' · '}
+                    {p.sources.map((s, i) => (
+                      <span key={s.url}>
+                        {i > 0 && ', '}
+                        <a href={s.url} target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">
+                          {siteName(s.url)}
+                        </a>
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+          {!option.repair_cost_complete && (
+            <p className="mt-1 text-muted">Incomplete: at least one repair above has no full price, so the real cost can be higher.</p>
+          )}
+        </div>
+      )}
 
       {option.prerequisites[0] && (
         <p className="mt-3 flex gap-2 text-[14px] text-ink">
@@ -177,7 +232,12 @@ function OptionCard({ option, badges }: { option: ActionOption; badges: string[]
   )
 }
 
-function RankingList({ title, ranking }: { title: string; ranking: Ranking }) {
+function RankingList({ title, ranking, options = [] }: { title: string; ranking: Ranking; options?: ActionOption[] }) {
+  const amount = (a: string) => {
+    const o = options.find((x) => x.action === a)
+    return o?.net_proceeds ? formatMoney(o.net_proceeds) : null
+  }
+  const missing = ranking.complete ? [] : missingPrices(options, ranking)
   return (
     <div className="min-w-0">
       <h4 className="text-[17px] font-medium text-ink">{title}</h4>
@@ -198,25 +258,48 @@ function RankingList({ title, ranking }: { title: string; ranking: Ranking }) {
         </ol>
       ) : (
         <p className="mt-2 text-[15px] text-muted">
-          {ranking.conditional.length ? 'No definitive ranking: the evidence is incomplete.' : 'Not enough price evidence to rank.'}
+          {ranking.conditional.length
+            ? 'Some prices are missing, so this is a rough order only.'
+            : 'Not enough prices were found to compare the options.'}
         </p>
       )}
       {ranking.conditional.length > 0 && (
         <div className="mt-2">
-          <p className="text-[14px] text-muted">Conditional (incomplete evidence):</p>
+          {ranking.order.length > 0 && <p className="text-[14px] text-muted">Rough estimates (some prices missing):</p>}
           <ol className="list-decimal space-y-1 pl-5 text-[15px] text-ink">
             {ranking.conditional.map((a) => (
-              <li key={a}>{actionLabels[a]}</li>
+              <li key={a}>
+                {actionLabels[a]}
+                {amount(a) && <span className="text-muted tabular-nums"> · about {amount(a)}</span>}
+              </li>
             ))}
           </ol>
         </div>
       )}
-      {!ranking.complete && <p className="mt-2 text-[14px] text-muted">Incomplete ranking.</p>}
-      <ul className="mt-2 space-y-1 text-[13px] text-muted">
-        {ranking.explanation.map((e) => (
-          <li key={e}>{e}</li>
-        ))}
-      </ul>
+      {ranking.unranked.filter((a) => a !== 'recycle').length > 0 && (
+        <p className="mt-2 text-[14px] text-muted">
+          Could not be priced: {ranking.unranked.filter((a) => a !== 'recycle').map((a) => actionLabels[a]).join(', ')}.
+        </p>
+      )}
+      {missing.length > 0 && (
+        <div className="mt-3 rounded-md bg-faint px-3 py-2.5 text-[14px]">
+          <p className="font-medium text-ink">To get a firm answer, find out:</p>
+          <ul className="mt-1 space-y-0.5 text-ink">
+            {missing.map((m) => (
+              <li key={m}>– {m}</li>
+            ))}
+          </ul>
+          <p className="mt-1 text-muted">Ask a nearby shop from the list below, or use “Search again”.</p>
+        </div>
+      )}
+      <details className="mt-2 text-[13px] text-muted">
+        <summary className="min-h-9 cursor-pointer py-1 text-accent">How this order is worked out</summary>
+        <ul className="space-y-1">
+          {ranking.explanation.map((e) => (
+            <li key={e}>{e}</li>
+          ))}
+        </ul>
+      </details>
     </div>
   )
 }
@@ -225,6 +308,7 @@ export function ResultsSummary() {
   const { state, actions } = useAssessment()
   const { goToSection } = useNavigation()
   const [downloadError, setDownloadError] = useState<string | null>(null)
+  const [downloading, setDownloading] = useState(false)
   const { research, analysis, functional, identity } = state
 
   if (research.status === 'idle' || !analysis.data) {
@@ -246,10 +330,13 @@ export function ResultsSummary() {
 
   async function download() {
     setDownloadError(null)
+    setDownloading(true)
     try {
       await actions.downloadReport()
     } catch (err) {
       setDownloadError(err instanceof Error ? err.message : 'The report could not be created.')
+    } finally {
+      setDownloading(false)
     }
   }
 
@@ -356,7 +443,7 @@ export function ResultsSummary() {
       <section className="space-y-4" aria-label="Price evidence">
         <Heading>Prices we found</Heading>
         {!prices ? (
-          <p className="text-[15px] text-muted">{research.status === 'processing' ? 'Searching…' : 'Not available.'}</p>
+          research.status === 'processing' ? <Loading label="Searching…" /> : <p className="text-[15px] text-muted">Not available.</p>
         ) : (
           <>
             <p className="flex flex-wrap gap-1.5 text-[13px]">
@@ -407,7 +494,7 @@ export function ResultsSummary() {
       <section className="space-y-4" aria-label="Local services">
         <Heading>Shops near you</Heading>
         {!services ? (
-          <p className="text-[15px] text-muted">{research.status === 'processing' ? 'Searching…' : 'Not available.'}</p>
+          research.status === 'processing' ? <Loading label="Searching…" /> : <p className="text-[15px] text-muted">Not available.</p>
         ) : (
           <>
             <Issues issues={services.issues} />
@@ -430,7 +517,7 @@ export function ResultsSummary() {
       <section className="space-y-6" aria-label="Options and rankings">
         <Heading>All your options</Heading>
         {!recommendation ? (
-          <p className="text-[15px] text-muted">{research.status === 'processing' ? 'Comparing…' : 'Not available.'}</p>
+          research.status === 'processing' ? <Loading label="Comparing the options…" /> : <p className="text-[15px] text-muted">Not available.</p>
         ) : (
           <>
             <ul className="space-y-1 text-[15px] text-ink">
@@ -451,7 +538,7 @@ export function ResultsSummary() {
               ))}
             </ul>
             <div className="grid gap-8 sm:grid-cols-2">
-              <RankingList title="Most money" ranking={recommendation.financial_ranking} />
+              <RankingList title="Most money" ranking={recommendation.financial_ranking} options={recommendation.options} />
               <RankingList title="Longest device life" ranking={recommendation.resource_ranking} />
             </div>
             {recommendation.rankings_differ && <p className="text-[15px] text-ink">{recommendation.rankings_differ}</p>}
@@ -481,14 +568,14 @@ export function ResultsSummary() {
       </section>
 
       <div data-print="hide" className="flex flex-wrap gap-3">
-        <Button onClick={() => void download()} disabled={research.status === 'processing'}>
-          <Download aria-hidden className="size-4" /> Download report (Markdown)
+        <Button onClick={() => void download()} loading={downloading} disabled={research.status === 'processing'}>
+          {!downloading && <Download aria-hidden className="size-4" />} {downloading ? 'Preparing report…' : 'Download report (Markdown)'}
         </Button>
         <Button variant="secondary" onClick={() => window.print()}>
           <Printer aria-hidden className="size-4" /> Print / Save as PDF
         </Button>
-        <Button variant="secondary" onClick={actions.startResearch} disabled={research.status === 'processing'}>
-          Search again
+        <Button variant="secondary" onClick={actions.startResearch} loading={research.status === 'processing'}>
+          {research.status === 'processing' ? 'Searching…' : 'Search again'}
         </Button>
       </div>
       {downloadError && (
