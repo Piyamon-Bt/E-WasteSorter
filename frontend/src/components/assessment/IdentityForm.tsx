@@ -6,19 +6,14 @@ import { Button } from '../ui/Button'
 import { Notice } from '../ui/Notice'
 import { DeviceDetailsForm } from './DeviceDetailsForm'
 
-// Common sizes only: older phones (4–8 GB), hard-disk laptops (250, 500, 750 GB) and large SSDs exist too,
-// so "Other" always lets the user type the size.
+// Suggestions only: the user can also type any size (older phones, hard-disk laptops and so on).
 const STORAGE_SIZES = ['4 GB', '8 GB', '16 GB', '32 GB', '64 GB', '128 GB', '256 GB', '512 GB', '1 TB', '2 TB', '4 TB', '8 TB']
-const OTHER = '__other__'
-// "128GB" and "128 gb" are the same size as "128 GB".
-const listed = (v: string) => STORAGE_SIZES.find((s) => s.replace(' ', '').toLowerCase() === v.replace(/\s+/g, '').toLowerCase())
 
 export function IdentityForm() {
   const { state, actions } = useAssessment()
   const { goToSection } = useNavigation()
   const [picked, setPicked] = useState<string>(NONE)
   const [fields, setFields] = useState<Fields>(emptyFields)
-  const [otherStorage, setOtherStorage] = useState(false)
   const suggestion = state.analysis.data?.identity
 
   if (state.functional.status !== 'complete' || !suggestion) {
@@ -49,8 +44,6 @@ export function IdentityForm() {
   }
 
   const current = state.identity
-  // A size the AI suggested that is not in the list is kept and shown in the text box.
-  const typedStorage = otherStorage || (fields.storage !== '' && !listed(fields.storage))
   const input = (key: keyof Fields, label: string, placeholder = '') => (
     <label className="block text-[14px] text-muted">
       {label}
@@ -102,30 +95,19 @@ export function IdentityForm() {
         {input('variant', 'Variant (optional)', 'e.g. Pro, 2021')}
         <label className="block text-[14px] text-muted">
           Storage (optional)
-          <select
-            value={typedStorage ? OTHER : (listed(fields.storage) ?? '')}
-            onChange={(e) => {
-              setOtherStorage(e.target.value === OTHER)
-              setFields({ ...fields, storage: e.target.value === OTHER ? '' : e.target.value })
-            }}
+          <input
+            list="storage-sizes"
+            value={fields.storage}
+            placeholder="Pick or type, e.g. 128 GB"
+            maxLength={80}
+            onChange={(e) => setFields({ ...fields, storage: e.target.value })}
             className="mt-1 min-h-11 w-full rounded-md border border-line bg-white px-3 text-[15px] text-ink"
-          >
-            <option value="">Not sure</option>
+          />
+          <datalist id="storage-sizes">
             {STORAGE_SIZES.map((s) => (
-              <option key={s}>{s}</option>
+              <option key={s} value={s} />
             ))}
-            <option value={OTHER}>Other (type it)</option>
-          </select>
-          {typedStorage && (
-            <input
-              value={fields.storage}
-              placeholder="e.g. 500 GB"
-              maxLength={80}
-              aria-label="Storage size"
-              onChange={(e) => setFields({ ...fields, storage: e.target.value })}
-              className="mt-2 min-h-11 w-full rounded-md border border-line bg-white px-3 text-[15px] text-ink"
-            />
-          )}
+          </datalist>
         </label>
         {input('ram', 'RAM (optional)', 'e.g. 8 GB')}
       </div>
