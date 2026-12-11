@@ -83,6 +83,9 @@ function siteName(url: string, title = '') {
 }
 
 /** Plain list of the prices that are missing, so the user knows what to ask a shop for. */
+/** The two ranked lists under the option cards are hidden for now; set to true to bring them back. */
+const SHOW_RANKINGS: boolean = false
+
 function missingPrices(options: ActionOption[], ranking: Ranking): string[] {
   const out = new Set<string>()
   for (const o of options) {
@@ -579,11 +582,15 @@ export function ResultsSummary() {
                 />
               ))}
             </ul>
-            <div className="grid gap-8 sm:grid-cols-2">
-              <RankingList title="Most money" ranking={recommendation.financial_ranking} options={recommendation.options} />
-              <RankingList title="Longest device life" ranking={recommendation.resource_ranking} />
-            </div>
-            {recommendation.rankings_differ && <p className="text-[15px] text-ink">{recommendation.rankings_differ}</p>}
+            {SHOW_RANKINGS && (
+              <>
+                <div className="grid gap-8 sm:grid-cols-2">
+                  <RankingList title="Most money" ranking={recommendation.financial_ranking} options={recommendation.options} />
+                  <RankingList title="Longest device life" ranking={recommendation.resource_ranking} />
+                </div>
+                {recommendation.rankings_differ && <p className="text-[15px] text-ink">{recommendation.rankings_differ}</p>}
+              </>
+            )}
             {recommendation.disposal_guidance.length > 0 && (
               <div>
                 <p className="flex items-center gap-2 text-[15px] font-medium text-ink">
