@@ -35,7 +35,10 @@ export function BuybackCard({ buyback }: { buyback: BuybackEstimate }) {
         <span className="text-[24px] font-semibold tabular-nums">{formatMoney(buyback.final)}</span>
       </p>
 
-      <h4 className="mt-5 text-[14px] font-medium text-ink">How this price was worked out</h4>
+      <div className="mt-5 flex items-baseline justify-between gap-4">
+        <h4 className="text-[14px] font-medium text-ink">How this price was worked out</h4>
+        <span className="text-[12px] text-muted">Price left after each step</span>
+      </div>
       <ol className="mt-2 divide-y divide-line border-y border-line text-[14px]">
         <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
           <span className="min-w-0 flex-1">

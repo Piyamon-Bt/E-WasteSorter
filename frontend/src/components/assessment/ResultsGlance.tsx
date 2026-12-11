@@ -140,6 +140,14 @@ export function ResultsGlance() {
                       </p>
                     )}
                   </>
+                ) : key === 'fin' && recommendation.financial_ranking.loses_money.length > 0 ? (
+                  <p className="mt-2 text-[15px] text-ink">
+                    No option earns money.{' '}
+                    <span className="text-muted">
+                      {recommendation.financial_ranking.loses_money.map((a) => actionLabels[a]).join(', ')} would cost more than the
+                      sale brings in.
+                    </span>
+                  </p>
                 ) : (
                   <p className="mt-2 text-[15px] text-muted">Not enough local prices to say.</p>
                 )}

@@ -249,7 +249,9 @@ function RankingList({ title, ranking, options = [] }: { title: string; ranking:
         <p className="mt-2 text-[15px] text-muted">
           {ranking.conditional.length
             ? 'Some prices are missing, so this is a rough order only.'
-            : 'Not enough prices were found to compare the options.'}
+            : (ranking.loses_money ?? []).length
+              ? 'No option earns money.'
+              : 'Not enough prices were found to compare the options.'}
         </p>
       )}
       {ranking.conditional.length > 0 && (
@@ -270,6 +272,21 @@ function RankingList({ title, ranking, options = [] }: { title: string; ranking:
           Could not be priced: {ranking.unranked.filter((a) => a !== 'recycle').map((a) => actionLabels[a]).join(', ')}.
         </p>
       )}
+      {(ranking.loses_money ?? []).map((a) => {
+        const net = options.find((x) => x.action === a)?.net_proceeds
+        return (
+          <p key={a} className="mt-2 text-[14px] text-danger">
+            {actionLabels[a]} would lose money
+            {net && (
+              <span className="tabular-nums">
+                {' '}
+                (about {formatMoney({ min: -net.max, max: -net.min, currency: net.currency })})
+              </span>
+            )}
+            : the repair costs more than the sale price.
+          </p>
+        )
+      })}
       {missing.length > 0 && (
         <div className="mt-3 rounded-md bg-faint px-3 py-2.5 text-[14px]">
           <p className="font-medium text-ink">To get a firm answer, find out:</p>

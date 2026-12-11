@@ -189,12 +189,15 @@ def test_published_deductions_are_subtracted_from_the_working_price():
     assert "deductions" in option.financial_note
 
 
-def test_missing_deduction_for_an_issue_gives_no_deducted_price():
+def test_missing_deduction_for_an_issue_falls_back_to_the_app_estimate_marked_rough():
     answers = all_pass(sound=CheckResponse(check_id="sound", answer="fail", level=3),
                        display=CheckResponse(check_id="display", answer="fail", level=2))
     records = [record("buyback_offer", 8000, 9000, "working"),
                record("deduction", 1000, 1500, applies_to="check:sound")]  # nothing for the display
-    assert as_is(recommendations.recommend(snapshot_with(records, answers))).net_proceeds is None
+    option = as_is(recommendations.recommend(snapshot_with(records, answers)))
+    # No page prices this exact condition, so the as-is value is the app's buyback estimate, never "solid".
+    assert option.net_proceeds is not None and option.net_proceeds.max < 8500
+    assert option.financial_status == "conditional" and "buyback estimate" in option.financial_note
 
 
 # ---- Repair advice ----
@@ -456,3 +459,15 @@ def test_sale_options_ask_to_sign_out_and_reset_first():
     resale = next(o for o in result.options if o.action == "resell_as_is")
     assert "sign out of iCloud / Google / Samsung" in resale.prerequisites[0]
     assert not any("for parts" in g for g in result.disposal_guidance)  # parts guidance only for grade D
+
+
+def test_an_option_that_loses_money_is_never_the_best_for_money():
+    # Screen repair (6,000) costs more than the working device sells for (1,000).
+    answers = all_pass(display=CheckResponse(check_id="display", answer="fail", level=3))
+    records = [record("buyback_offer", 1000, 1000, "working"),
+               record("repair_quote", 6000, 6000, "not_applicable").model_copy(update={"scenario_id": "display_panel"})]
+    rec = recommendations.recommend(snapshot_with(records, answers))
+    fin = rec.financial_ranking
+    assert "repair_then_resell" in fin.loses_money
+    assert "repair_then_resell" not in fin.order + fin.conditional + fin.unranked
+    assert (fin.order + fin.conditional)[0] == "resell_as_is"

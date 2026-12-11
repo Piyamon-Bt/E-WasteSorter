@@ -418,6 +418,7 @@ export interface Ranking {
   order: Action[]
   conditional: Action[]
   unranked: Action[]
+  loses_money: Action[]
   explanation: string[]
   complete: boolean
 }

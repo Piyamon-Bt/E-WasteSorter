@@ -669,6 +669,17 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
                uncertainty=unknown_func, gross_sale=None, repair_cost=None, net_proceeds=None, avoided_cost=replacement,
                financial_status="conditional" if replacement else "insufficient", financial_note=reuse_note)
 
+    # The condition-based buyback estimate: also the as-is sale value when no page prices this condition.
+    buyback_est = buyback.estimate(
+        snap.device_type, snap.identity, (snap.location.country if snap.location else (prices.country if prices else "")),
+        records, currency or _local_currency(snap),
+        issues, power_failed_any, safety.blocked, snap.extras,
+        battery_health=next((o.measurements["battery_health_pct"] for o in (snap.functional.outcomes if snap.functional else [])
+                             if o.check_id == "battery" and "battery_health_pct" in o.measurements), None),
+    ) if snap.identity.status != "unknown" else None
+    estimated_as_is = (buyback_est.final if buyback_est and buyback_est.status == "estimated" and buyback_est.final
+                       and buyback_est.final.max > 0 else None)
+
     if offer_as_is:
         if as_is_state is None:
             # Unknown function: show both condition scenarios instead of one merged value.
@@ -689,10 +700,12 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
                    tradeoffs=["Buyer takes on any repair."] if not power_failed else ["Lower price than a working device."],
                    uncertainty=unknown_func + (["Cause of the power failure is unknown."] if power_failed else []),
                    sale_channels=as_is_channels, sale_basis=chosen.price_type if chosen else None,
-                   gross_sale=chosen.range if chosen else None, repair_cost=None,
-                   net_proceeds=chosen.range if chosen else None, avoided_cost=None,
-                   financial_status=sale_status(chosen, bool(condition_gaps)),
-                   financial_note=basis_note(chosen) + gaps_note(condition_gaps))
+                   gross_sale=chosen.range if chosen else estimated_as_is, repair_cost=None,
+                   net_proceeds=chosen.range if chosen else estimated_as_is, avoided_cost=None,
+                   financial_status=sale_status(chosen, bool(condition_gaps)) if chosen else ("conditional" if estimated_as_is else "insufficient"),
+                   financial_note=(basis_note(chosen) if chosen or not estimated_as_is else
+                                   "No page lists a price for this exact condition, so this uses the app's shop buyback estimate "
+                                   "(price in top condition minus deductions for this device).") + gaps_note(condition_gaps))
 
     if needs_repair:
         prereq = ([inspection] if safety.blocked else []) + ["Get a quote for the specific fault before paying for repair."]
@@ -745,9 +758,11 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
 
     # Financial ranking: cash outcomes only, definitive only with complete evidence.
     cash = [o for o in options if o.action in ("resell_as_is", "repair_then_resell", "recycle")]
-    definitive = sorted([o for o in cash if o.financial_status == "complete" and o.net_proceeds], key=lambda o: _mid(o.net_proceeds), reverse=True)
-    conditional = sorted([o for o in cash if o.financial_status == "conditional" and o.net_proceeds], key=lambda o: _mid(o.net_proceeds), reverse=True)
-    unranked = [o.action for o in cash if o not in definitive and o not in conditional]
+    losing = [o for o in cash if o.net_proceeds and o.net_proceeds.max <= 0]
+    earning = [o for o in cash if o.net_proceeds and o not in losing]
+    definitive = sorted([o for o in earning if o.financial_status == "complete"], key=lambda o: _mid(o.net_proceeds), reverse=True)
+    conditional = sorted([o for o in earning if o.financial_status == "conditional"], key=lambda o: _mid(o.net_proceeds), reverse=True)
+    unranked = [o.action for o in cash if o not in definitive and o not in conditional and o not in losing]
     basis_text = (f"Sale options are compared on {CHANNEL_LABELS[basis]}, the most reliable channel available for all of them."
                   if basis else "No single sale channel covers all sale options, so they could not be compared on one basis.")
     fin_expl = ["Ordered by the midpoint of each net-proceeds range in local currency. Ranges are estimates, not quotes.", basis_text]
@@ -758,6 +773,8 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
     if conditional:
         fin_expl.append("Conditional (asking prices, partial or incomplete repair costs, or no common channel): "
                         + ", ".join(o.title for o in conditional) + ".")
+    if losing:
+        fin_expl.append("Would lose money (the repair costs more than the sale price): " + ", ".join(o.title for o in losing) + ".")
     if unranked:
         fin_expl.append("Not ranked (insufficient price data): " + ", ".join(TITLES[a] for a in unranked) + ".")
     for o in options:
@@ -768,7 +785,7 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
             )
     financial = Ranking(
         basis="financial_value", order=[o.action for o in definitive], conditional=[o.action for o in conditional],
-        unranked=unranked, explanation=fin_expl,
+        unranked=unranked, loses_money=[o.action for o in losing], explanation=fin_expl,
         complete=bool(definitive) and not conditional and not [a for a in unranked if a != "recycle"],
     )
 
@@ -810,11 +827,5 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
         + ([BATTERY_GUIDANCE] if safety.blocked else []),
         grade=current_grade,
         repair_advice=repair_advice(issues, provisional, power_failed_any, current_grade, scenarios, records, currency),
-        buyback=buyback.estimate(
-            snap.device_type, snap.identity, (snap.location.country if snap.location else (prices.country if prices else "")),
-            records, currency or _local_currency(snap),
-            issues, power_failed_any, safety.blocked, snap.extras,
-            battery_health=next((o.measurements["battery_health_pct"] for o in (snap.functional.outcomes if snap.functional else [])
-                                 if o.check_id == "battery" and "battery_health_pct" in o.measurements), None),
-        ) if snap.identity.status != "unknown" else None,
+        buyback=buyback_est,
     )

@@ -109,6 +109,8 @@ class Ranking(BaseModel):
     # Options with numbers that rest on incomplete evidence; ordered by midpoint but not definitive.
     conditional: list[Action] = []
     unranked: list[Action]
+    # Cash options whose whole range is zero or below (the repair costs more than the sale): never a "best" option.
+    loses_money: list[Action] = []
     explanation: list[str]
     complete: bool
 
