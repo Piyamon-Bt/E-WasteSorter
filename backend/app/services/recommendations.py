@@ -143,7 +143,9 @@ def _mid(m: Money) -> float:
 
 
 def _money_text(m: Money | None) -> str:
-    return f"{m.currency} {m.min:,.0f} to {m.max:,.0f}" if m else "insufficient data"
+    if not m:
+        return "insufficient data"
+    return f"{m.currency} {m.min:,.0f}" if m.min == m.max else f"{m.currency} {m.min:,.0f} to {m.max:,.0f}"
 
 
 # ---- Repair cost ----
@@ -644,6 +646,18 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
             return "conditional"
         return "complete"
 
+    def price_origin(chosen: SaleChannelEstimate | None) -> dict:
+        """Where a sale option's price comes from: the channel's pages, or the app's buyback estimate."""
+        if chosen:
+            recs = [r for r in records if r.price_type == chosen.price_type and r.device_state == chosen.device_state
+                    and r.match_level in CALC_MATCH and r.source_url]
+            n = len({r.source_url for r in recs}) or chosen.records
+            return {"price_basis": f"{CHANNEL_LABELS[chosen.price_type].capitalize()} for a "
+                                   f"{chosen.device_state.replace('_', ' ')} device, from {n} page{'' if n == 1 else 's'}.",
+                    "price_sources": list({r.source_url: SourceLink(title=r.source_title or r.source_url, url=r.source_url)
+                                           for r in recs}.values())}
+        return {}
+
     def gaps_note(gaps: list[str]) -> str:
         return (" Conditional because " + "; ".join(gaps) + ". The estimate assumes the device's condition is as recorded.") if gaps else ""
 
@@ -702,6 +716,10 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
                    sale_channels=as_is_channels, sale_basis=chosen.price_type if chosen else None,
                    gross_sale=chosen.range if chosen else estimated_as_is, repair_cost=None,
                    net_proceeds=chosen.range if chosen else estimated_as_is, avoided_cost=None,
+                   **(price_origin(chosen) if chosen or not estimated_as_is else {
+                       "price_basis": f"The app's shop buyback estimate: starting price {_money_text(buyback_est.base)} "
+                                      f"({buyback_est.base_source.rstrip('.')}), minus the deductions for this device's condition.",
+                       "price_sources": buyback_est.base_sources}),
                    financial_status=sale_status(chosen, bool(condition_gaps)) if chosen else ("conditional" if estimated_as_is else "insufficient"),
                    financial_note=(basis_note(chosen) if chosen or not estimated_as_is else
                                    "No page lists a price for this exact condition, so this uses the app's shop buyback estimate "
@@ -730,7 +748,7 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
                tradeoffs=["Repair cost is paid before sale; price is not guaranteed."], uncertainty=cost_notes + unknown_func,
                sale_channels=working_channels, sale_basis=chosen.price_type if chosen else None,
                gross_sale=chosen.range if chosen else None, repair_cost=cost, repair_cost_complete=estimate.complete,
-               repair_cost_parts=estimate.parts, net_proceeds=net, avoided_cost=None,
+               repair_cost_parts=estimate.parts, net_proceeds=net, avoided_cost=None, **price_origin(chosen),
                financial_status=sale_status(chosen, not estimate.complete or bool(repair_gaps)) if net else "insufficient",
                financial_note="Net proceeds = gross sale of a working device minus repair cost. " + basis_note(chosen) + cost_flag)
     elif safety.blocked:

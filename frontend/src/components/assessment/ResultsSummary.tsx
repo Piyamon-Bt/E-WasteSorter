@@ -167,6 +167,28 @@ function OptionCard({ option, badges }: { option: ActionOption; badges: string[]
         )}
       </div>
 
+      {isSale && option.price_basis && (
+        <div className="mt-3 text-[13px]">
+          <p className="text-muted">Where the sale price comes from</p>
+          <p className="mt-1 text-ink">
+            {option.price_basis}
+            {option.price_sources.length > 0 && (
+              <span className="text-muted">
+                {' '}
+                ·{' '}
+                {option.price_sources.map((s, i) => (
+                  <span key={s.url}>
+                    {i > 0 && ', '}
+                    <a href={s.url} target="_blank" rel="noreferrer" className="text-accent underline">
+                      {siteName(s.url, s.title)}
+                    </a>
+                  </span>
+                ))}
+              </span>
+            )}
+          </p>
+        </div>
+      )}
       {option.repair_cost_parts.length > 0 && (
         <div className="mt-3 text-[13px]">
           <p className="text-muted">Where the repair cost comes from</p>

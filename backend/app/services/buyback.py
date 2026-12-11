@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 
 from ..schemas.common import Money
 from ..schemas.market import ConfirmedIdentity, PriceRecord
-from ..schemas.recommendation import BuybackEstimate, BuybackLine, DeviceExtras
+from ..schemas.recommendation import BuybackEstimate, BuybackLine, DeviceExtras, SourceLink
 
 RULES_PATH = Path(__file__).resolve().parent.parent / "pricing_rules.json"
 CALC_MATCH = ("exact", "close")
@@ -147,8 +147,8 @@ def learned_retention(brand: str, years: float) -> float | None:
 
 
 def base_price(device_type: str, identity: ConfirmedIdentity, records: list[PriceRecord], currency: str,
-               extras: DeviceExtras | None, today: date | None = None) -> tuple[Money | None, str, list[str]]:
-    """Buyback price of this model in top condition: (range, where it came from, notes)."""
+               extras: DeviceExtras | None, today: date | None = None) -> tuple[Money | None, str, list[str], list[PriceRecord]]:
+    """Buyback price of this model in top condition: (range, where it came from, notes, records used)."""
     ratio = rules()["resale_to_buyback"]
     one = ["Only one site gave a price, so this is not an average. Compare with a real shop offer."]
     if recs := _top_condition(records, "buyback_offer"):
@@ -156,7 +156,7 @@ def base_price(device_type: str, identity: ConfirmedIdentity, records: list[Pric
         v = _round_price(avg)
         spread = f", from {lo:,.0f} to {hi:,.0f}" if n > 1 else ""
         return (Money(min=v, max=v, currency=currency),
-                f"Average shop buyback offer for a working device ({_sites(n)}{spread}).", one if n == 1 else [])
+                f"Average shop buyback offer for a working device ({_sites(n)}{spread}).", one if n == 1 else [], recs)
     resale = _top_condition(records, "completed_sale") + _top_condition(records, "asking_price")
     if resale:
         avg, n, lo, hi = _average(resale)
@@ -165,7 +165,7 @@ def base_price(device_type: str, identity: ConfirmedIdentity, records: list[Pric
         return (Money(min=v, max=v, currency=currency),
                 f"Average resale price for a working device ({_sites(n)}{spread}) × {ratio:g}.",
                 [f"No buyback offer was found, so the average resale price was scaled by {ratio:g}: shops usually pay about 70 to 85% of the resale price."]
-                + (one if n == 1 else []))
+                + (one if n == 1 else []), resale)
     if extras and extras.launch_price and extras.release_year and currency:
         years = max(0.0, ((today or date.today()).year - extras.release_year))
         brand = (identity.brand or "").lower()
@@ -176,8 +176,8 @@ def base_price(device_type: str, identity: ConfirmedIdentity, records: list[Pric
         used = extras.launch_price * keep
         return (Money(min=round(used * ratio * 0.9), max=round(used * ratio * 1.1), currency=currency),
                 f"Launch price {extras.launch_price:,.0f} × {keep:.2f} left after {years:g} year(s) × {ratio:g}.",
-                [f"No market price was found. This is a rough estimate from the launch price and {how}."])
-    return None, "", []
+                [f"No market price was found. This is a rough estimate from the launch price and {how}."], [])
+    return None, "", [], []
 
 
 # ---- Deductions ----
@@ -315,7 +315,7 @@ def estimate(device_type: str, identity: ConfirmedIdentity, country: str, record
         return BuybackEstimate(status="not_bought", final=zero, gate_reason=gate,
                                notes=["Parts buyers or recyclers may still pay something; see the other options."])
 
-    base, source, notes = base_price(device_type, identity, records, currency, extras, today)
+    base, source, notes, base_records = base_price(device_type, identity, records, currency, extras, today)
     if base is None:
         return BuybackEstimate(status="no_base", notes=["No price for this model was found in this country, so no buyback estimate can be made."])
 
@@ -359,6 +359,8 @@ def estimate(device_type: str, identity: ConfirmedIdentity, country: str, record
     if any(line.basis == "rule" for line in lines):
         notes.append(assumption)
     return BuybackEstimate(status="estimated", base=_rounded(base), base_source=source, lines=lines,
+                           base_sources=list({r.source_url: SourceLink(title=r.source_title or r.source_url, url=r.source_url)
+                                              for r in base_records if r.source_url}.values()),
                            final=_rounded(value), notes=notes + group_notes)
 
 

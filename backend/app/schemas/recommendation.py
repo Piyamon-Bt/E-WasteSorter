@@ -94,6 +94,9 @@ class ActionOption(BaseModel):
     repair_cost: Money | None
     repair_cost_complete: bool = True
     repair_cost_parts: list[RepairCostPart] = []
+    # Sale options: in plain words where the sale price comes from, and the pages behind it.
+    price_basis: str = ""
+    price_sources: list[SourceLink] = []
     net_proceeds: Money | None
     avoided_cost: Money | None
     # complete: every input is evidenced on a sale or buyback basis with a complete repair cost.
@@ -157,6 +160,8 @@ class BuybackEstimate(BaseModel):
     status: Literal["estimated", "not_bought", "no_base"]
     base: Money | None = None
     base_source: str = ""
+    # The pages the base price was averaged from (empty when it comes from the launch price).
+    base_sources: list[SourceLink] = []
     lines: list[BuybackLine] = []
     final: Money | None = None
     gate_reason: str | None = None

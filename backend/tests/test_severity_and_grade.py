@@ -471,3 +471,14 @@ def test_an_option_that_loses_money_is_never_the_best_for_money():
     assert "repair_then_resell" in fin.loses_money
     assert "repair_then_resell" not in fin.order + fin.conditional + fin.unranked
     assert (fin.order + fin.conditional)[0] == "resell_as_is"
+
+
+def test_sell_as_is_says_where_its_price_comes_from():
+    # Priced from the app estimate: the starting price and its page are named.
+    answers = all_pass(display=CheckResponse(check_id="display", answer="fail", level=2))
+    option = as_is(recommendations.recommend(snapshot_with([record("buyback_offer", 8000, 9000, "working")], answers)))
+    assert "buyback estimate" in option.price_basis and "8,500" in option.price_basis
+    assert [s.url for s in option.price_sources] == ["https://example.com/x"]
+    # Priced from pages for this exact condition: the channel and its pages are named.
+    option = as_is(recommendations.recommend(snapshot_with([record("buyback_offer", 8000, 9000, "working")], all_pass())))
+    assert option.price_basis.startswith("Buyback offers for a working device") and option.price_sources

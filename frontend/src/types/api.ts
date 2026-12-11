@@ -400,6 +400,9 @@ export interface ActionOption {
   repair_cost: Money | null
   repair_cost_complete: boolean
   repair_cost_parts: RepairCostPart[]
+  /** Sale options: where the sale price comes from, and the pages behind it. */
+  price_basis: string
+  price_sources: { title: string; url: string }[]
   net_proceeds: Money | null
   avoided_cost: Money | null
   financial_status: 'complete' | 'conditional' | 'insufficient'
