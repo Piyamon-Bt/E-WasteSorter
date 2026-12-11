@@ -676,7 +676,9 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
     reuse_note = ("Reuse earns no sale proceeds. The value shown is the avoided cost of buying a similar used device, "
                   "based on asking prices, not income.")
 
-    if not safety.blocked and not power_failed:
+    # A check that fails at level 3 or 4 (major, severe) means the device cannot really be used as it is.
+    unusable = any(o.status == "fail" and (o.level or 0) >= 3 for o in (func.outcomes if func else []))
+    if not safety.blocked and not power_failed and not unusable:
         cond = [] if works else ["Confirm the device works for your needs."]
         option("reuse", "Keep using the device as it is.", prereq=cond,
                tradeoffs=["No cash income; avoids buying a replacement."] + (["Visible damage stays unrepaired."] if accepted_damage else []),

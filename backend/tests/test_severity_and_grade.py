@@ -482,3 +482,13 @@ def test_sell_as_is_says_where_its_price_comes_from():
     # Priced from pages for this exact condition: the channel and its pages are named.
     option = as_is(recommendations.recommend(snapshot_with([record("buyback_offer", 8000, 9000, "working")], all_pass())))
     assert option.price_basis.startswith("Buyback offers for a working device") and option.price_sources
+
+
+def test_keep_using_it_is_hidden_when_a_check_fails_at_level_3_or_4():
+    records = [record("buyback_offer", 8000, 9000, "working")]
+    def actions(level):
+        answers = all_pass(display=CheckResponse(check_id="display", answer="fail", level=level))
+        return [o.action for o in recommendations.recommend(snapshot_with(records, answers)).options]
+    assert "reuse" in actions(2)
+    assert "reuse" not in actions(3) and "repair_then_reuse" in actions(3)
+    assert "reuse" not in actions(4)
