@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Download, Loader2, Printer, Recycle } from 'lucide-react'
+import { ArrowRight, Check, Download, Leaf, Loader2, Printer, Recycle } from 'lucide-react'
 import { useState } from 'react'
 import { viewLabel } from '../../content/devices'
 import {
@@ -121,6 +121,11 @@ function OptionCard({ option, badges }: { option: ActionOption; badges: string[]
               {b}
             </span>
           ))}
+          {(keep || fixAndKeep) && (
+            <span className="flex items-center gap-1 rounded-full bg-success px-2.5 py-0.5 text-[12px] font-medium text-white">
+              <Leaf aria-hidden className="size-3.5" /> Long device life
+            </span>
+          )}
           {!keep && (
             <>
               <StatusPill tone={status.tone}>{status.label}</StatusPill>
@@ -577,7 +582,6 @@ export function ResultsSummary() {
                   option={o}
                   badges={[
                     ...(o.action === recommendation.financial_ranking.order[0] ? ['Best for money'] : []),
-                    ...(o.action === recommendation.resource_ranking.order[0] ? ['Longest device life'] : []),
                   ]}
                 />
               ))}
