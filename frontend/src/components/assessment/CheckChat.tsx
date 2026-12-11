@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { levelNames, levelTone } from '../../content/labels'
 import { useAssessment } from '../../state/AssessmentContext'
 import { idleChat } from '../../state/assessmentReducer'
+import { summaryApplied } from '../../lib/chatSummary'
 import type { CheckDefinition } from '../../types/api'
 import { Button } from '../ui/Button'
 import { StatusPill } from '../ui/StatusPill'
@@ -21,8 +22,7 @@ export function CheckChat({ check }: { check: CheckDefinition }) {
   const started = chat.messages.length > 0 || busy
   const hasProblem = answer?.answer === 'fail' || answer?.answer === 'unsure' || answer?.answer === 'unable'
   const userTurns = chat.messages.filter((m) => m.role === 'user').length
-  const applied =
-    !!chat.summary && answer?.details === chat.summary.details && (chat.summary.suggested_level === null || answer?.level === chat.summary.suggested_level)
+  const applied = summaryApplied(chat.summary, answer)
 
   function send(text: string) {
     const t = text.trim()
