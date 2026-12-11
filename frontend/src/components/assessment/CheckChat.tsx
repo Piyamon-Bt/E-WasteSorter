@@ -7,7 +7,6 @@ import type { CheckDefinition } from '../../types/api'
 import { Button } from '../ui/Button'
 import { StatusPill } from '../ui/StatusPill'
 
-const MAX_TURNS = 4
 
 /**
  * A short chat with the AI about one check: one question at a time, quick replies or free text,
@@ -21,7 +20,6 @@ export function CheckChat({ check }: { check: CheckDefinition }) {
   const busy = chat.status === 'processing'
   const started = chat.messages.length > 0 || busy
   const hasProblem = answer?.answer === 'fail' || answer?.answer === 'unsure' || answer?.answer === 'unable'
-  const aiTurns = chat.messages.filter((m) => m.role === 'assistant').length
   const userTurns = chat.messages.filter((m) => m.role === 'user').length
   const applied =
     !!chat.summary && answer?.details === chat.summary.details && (chat.summary.suggested_level === null || answer?.level === chat.summary.suggested_level)
@@ -57,7 +55,6 @@ export function CheckChat({ check }: { check: CheckDefinition }) {
         <span className="flex items-center gap-1.5">
           <MessageCircle aria-hidden className="size-3.5 text-accent" /> Quick questions about {check.label.toLowerCase()}
         </span>
-        {!chat.done && <span>Question {Math.min(aiTurns + (busy ? 1 : 0), MAX_TURNS)} of up to {MAX_TURNS}</span>}
       </p>
 
       <ol className="space-y-2" aria-live="polite">

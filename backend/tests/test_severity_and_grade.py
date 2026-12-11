@@ -259,9 +259,54 @@ def test_scripted_chat_asks_each_question_then_summarises(client):
     assert any("A few hours" in d for d in s["details"]) and s["likely_causes"]
 
 
-def test_after_a_pass_only_one_question_is_asked(client):
-    done = ask(client, answer="pass", replies=["A full day or more"])
+def test_after_a_pass_every_level_question_is_asked_but_no_cause_question(client):
+    second = ask(client, answer="pass", replies=["A full day or more"])
+    assert not second["done"] and "percentage" in second["reply"]
+    done = ask(client, answer="pass", replies=["A full day or more", "Never"])
     assert done["done"] and done["summary"]["suggested_level"] == 0
+    # Sound has one level question and one cause question: after a Pass only the first is asked.
+    assert ask(client, check_id="sound", answer="pass", replies=["Clear"])["done"]
+
+
+def _chat(client, check_id, turns, answer="fail"):
+    """turns: (assistant text, user text) pairs exactly as the browser would hold them."""
+    messages = []
+    for a, u in turns:
+        messages += [{"role": "assistant", "text": a}, {"role": "user", "text": u}]
+    body = {**chat_body(check_id=check_id, answer=answer), "messages": messages}
+    r = client.post("/api/checks/chat", json=body)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_a_question_from_the_user_gets_the_how_to_and_the_same_question_again(client):
+    q = "How do the ports work?"
+    back = _chat(client, "ports", [(q, "how do i check it")])
+    assert not back["done"] and back["summary"] is None
+    assert "Use the ports you can reach" in back["reply"] and q in back["reply"]
+    assert "One doesn't work" in back["quick_replies"]
+    done = _chat(client, "ports", [(q, "how do i check it"), (back["reply"], "One doesn't work")])
+    s = done["summary"]
+    assert done["done"] and s["suggested_level"] == 3
+    assert s["details"] == ["How do the ports work: One doesn't work"]  # the question is not noted as an answer
+
+
+def test_an_unclear_typed_answer_is_asked_again_with_the_choices(client, monkeypatch):
+    from app.services import text_model
+
+    monkeypatch.setattr(text_model, "classify", lambda text, examples: (None, 0.001))
+    q = "How does the touchscreen respond?"
+    again = _chat(client, "touch", [(q, "it is a bit odd")])
+    assert not again["done"] and "closest" in again["reply"] and again["quick_replies"]
+    # Still unclear after the re-asks: the chat stops asking and leaves the level to the user.
+    turns = [(q, "it is a bit odd"), (again["reply"], "odd"), (again["reply"], "odd again")]
+    done = _chat(client, "touch", turns)
+    assert done["done"] and done["summary"]["suggested_level"] is None
+
+
+def test_thai_question_is_recognised(client):
+    back = _chat(client, "ports", [("How do the ports work?", "ตรวจยังไง")])
+    assert not back["done"] and "Here is how to check" in back["reply"]
 
 
 def test_context_question_adds_a_cause_not_a_level(client):
@@ -278,7 +323,7 @@ def test_typed_answer_uses_the_local_text_model(client, monkeypatch):
     s = ask(client, check_id="touch", replies=["มันกดเองมั่วไปหมด"])["summary"]
     assert s["suggested_level"] == 3 and s["confidence"] == "medium"
     monkeypatch.setattr(text_model, "classify", lambda text, examples: (None, 0.001))
-    s = ask(client, check_id="touch", replies=["hmm not sure how to say"])["summary"]
+    s = ask(client, check_id="touch", replies=["hmm not sure, it is odd"], finish=True)["summary"]
     assert s["suggested_level"] is None and s["confidence"] == "low" and "pick it yourself" in s["explanation"]
 
 
