@@ -65,6 +65,12 @@ export function PhotoUploader() {
         filled and that photos are usable; it cannot confirm that a photo really shows the named view.
       </p>
 
+      <Notice>
+        {state.deviceType === 'mobile'
+          ? 'Before you take the photos: take the phone out of its case and remove any cover or sticker that hides the body. A case hides scratches, dents and cracks, so the result would be wrong.'
+          : 'Before you take the photos: remove any cover, sleeve or skin that hides the body. A cover hides scratches, dents and cracks, so the result would be wrong.'}
+      </Notice>
+
       <ul className="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2" aria-label="Required views">
         {device.views.map((view) => {
           const photo = state.photos.find((p) => p.slot === view.id)

@@ -13,7 +13,7 @@ import {
 import { effectiveObservation, hasOpenRisk, isWithdrawn } from '../../lib/observations'
 import { useAssessment } from '../../state/AssessmentContext'
 import { useNavigation } from '../../state/Navigation'
-import type { ActionOption, ProviderIssue, Ranking } from '../../types/api'
+import type { ActionOption, Money, ProviderIssue, Ranking } from '../../types/api'
 import { Button } from '../ui/Button'
 import { toneClasses, type Tone } from '../../lib/tones'
 import { StatusPill } from '../ui/StatusPill'
@@ -72,9 +72,11 @@ const kindTone: Record<string, Tone> = {
 const checkTone = (status: string): Tone =>
   status === 'pass' ? 'good' : status === 'fail' ? 'bad' : status === 'blocked_by_safety' ? 'bad' : 'warn'
 
-function siteName(url: string) {
+function siteName(url: string, title = '') {
   try {
-    return new URL(url).hostname.replace(/^www\./, '')
+    const host = new URL(url).hostname.replace(/^www\./, '')
+    // A Thai (or other non-Latin) web address is stored in an unreadable "xn--" form.
+    return host.includes('xn--') ? (title && title !== url ? (title.length > 40 ? `${title.slice(0, 40)}…` : title) : 'source page') : host
   } catch {
     return url
   }
@@ -96,6 +98,20 @@ function missingPrices(options: ActionOption[], ranking: Ranking): string[] {
 }
 
 function OptionCard({ option, badges }: { option: ActionOption; badges: string[] }) {
+  // The saving is (price of a similar used device − repair cost), so the used-device price can be worked back out.
+  const replacement: Money | null =
+    option.action === 'repair_then_reuse' && option.avoided_cost && option.repair_cost
+      ? {
+          min: option.avoided_cost.min + option.repair_cost.max,
+          max: option.avoided_cost.max + option.repair_cost.min,
+          currency: option.avoided_cost.currency,
+        }
+      : null
+  // "Fix it and keep it": repairing can cost more than buying a similar used device. Say so instead of a minus sign.
+  const costsMore = !!option.avoided_cost && option.avoided_cost.max < 0
+  const extra = option.avoided_cost
+    ? { min: -option.avoided_cost.max, max: -option.avoided_cost.min, currency: option.avoided_cost.currency }
+    : null
   const isSale = option.action === 'resell_as_is' || option.action === 'repair_then_resell'
   const status = financialStatus[option.financial_status]
   const Icon = actionIcons[option.action]
@@ -121,12 +137,12 @@ function OptionCard({ option, badges }: { option: ActionOption; badges: string[]
       <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-2 rounded-md bg-faint px-4 py-3">
         <div>
           <p className="flex items-center gap-1 text-[13px] text-muted">
-            {isSale ? 'You keep' : option.action === 'recycle' ? 'Value' : 'You save (not cash)'}
+            {isSale ? 'You keep' : option.action === 'recycle' ? 'Value' : costsMore ? 'Repair costs more than a similar used device by' : 'You save (not cash)'}
             <InfoTip term={isSale ? 'net' : 'avoided_cost'} label={isSale ? 'You keep' : 'You save'} />
           </p>
           {(isSale ? option.net_proceeds : option.avoided_cost) ? (
             <p className="text-[22px] font-semibold text-ink tabular-nums">
-              {formatMoney(isSale ? option.net_proceeds : option.avoided_cost)}
+              {formatMoney(isSale ? option.net_proceeds : costsMore ? extra : option.avoided_cost)}
             </p>
           ) : (
             <p className="text-[15px] text-muted">Not enough price data</p>
@@ -137,6 +153,7 @@ function OptionCard({ option, badges }: { option: ActionOption; badges: string[]
             {isSale && <>Sale {formatMoney(option.gross_sale)}</>}
             {option.action.startsWith('repair') && (
               <>
+                {replacement && <>Similar used device {formatMoney(replacement)} − </>}
                 {isSale ? ' − ' : ''}Repair {formatMoney(option.repair_cost)}
                 {option.repair_cost && !option.repair_cost_complete && ' (incomplete)'}
               </>
@@ -161,7 +178,7 @@ function OptionCard({ option, badges }: { option: ActionOption; badges: string[]
                       <span key={s.url}>
                         {i > 0 && ', '}
                         <a href={s.url} target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">
-                          {siteName(s.url)}
+                          {siteName(s.url, s.title)}
                         </a>
                       </span>
                     ))}
