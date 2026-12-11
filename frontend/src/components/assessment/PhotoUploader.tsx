@@ -65,14 +65,21 @@ export function PhotoUploader() {
         filled and that photos are usable; it cannot confirm that a photo really shows the named view.
       </p>
 
-      <p role="note" className="flex items-start gap-2.5 rounded-md border border-yellow-400 bg-yellow-100 px-4 py-3 text-[15px] leading-relaxed text-ink">
+      <div role="note" className="flex items-start gap-2.5 rounded-md border border-yellow-400 bg-yellow-100 px-4 py-3 text-[15px] leading-relaxed text-ink">
         <TriangleAlert aria-hidden className="mt-[3px] size-4 shrink-0 text-warning" />
         <span>
-          {state.deviceType === 'mobile'
-            ? 'Before you take the photos: take the phone out of its case and remove any cover or sticker that hides the body. A case hides scratches, dents and cracks, so the result would be wrong.'
-            : 'Before you take the photos: remove any cover, sleeve or skin that hides the body. A cover hides scratches, dents and cracks, so the result would be wrong.'}
+          <span className="font-medium">Before you take the photos</span>
+          <ul className="mt-1 list-disc space-y-1 pl-5">
+            <li>
+              {state.deviceType === 'mobile'
+                ? 'Take the phone out of its case and remove any cover or sticker that hides the body. A case hides scratches, dents and cracks, so the result would be wrong.'
+                : 'Remove any cover, sleeve or skin that hides the body. A cover hides scratches, dents and cracks, so the result would be wrong.'}
+            </li>
+            <li>Switch the device off and keep it off while you take the photos.</li>
+            <li>Do not close or refresh this page: that clears the assessment and your photos.</li>
+          </ul>
         </span>
-      </p>
+      </div>
 
       <ul className="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2" aria-label="Required views">
         {device.views.map((view) => {
