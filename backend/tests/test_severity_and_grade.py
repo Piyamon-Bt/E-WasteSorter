@@ -492,3 +492,11 @@ def test_keep_using_it_is_hidden_when_a_check_fails_at_level_3_or_4():
     assert "reuse" in actions(2)
     assert "reuse" not in actions(3) and "repair_then_reuse" in actions(3)
     assert "reuse" not in actions(4)
+
+
+def test_where_the_display_problem_is_does_not_raise_the_level(client):
+    # A mild answer followed by "Across the whole screen" used to become level 4.
+    done = _chat(client, "display", [("What do you see on the screen?", "A few dots or slightly uneven brightness"),
+                                     ("Where is the problem?", "Across the whole screen")])
+    assert done["summary"]["suggested_level"] == 1
+    assert any("Across the whole screen" in d for d in done["summary"]["details"])

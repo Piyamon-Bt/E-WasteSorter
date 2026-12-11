@@ -280,7 +280,9 @@ CHAT_SCRIPTS: dict[str, list[ScriptQuestion]] = {
     "display": [
         _q("What do you see on the screen?", ("A clear image everywhere", 0), ("A few dots or slightly uneven brightness", 1),
            ("Lines or spots, but readable", 2), ("Large dead areas or heavy flicker", 3), ("No image", 4)),
-        _q("Where is the problem?", ("Nowhere", 0), ("At an edge or corner", 2), ("In the middle", 3), ("Across the whole screen", 4)),
+        # Where it is does not say how bad it is (a few dots can be anywhere), so this never sets the level.
+        _ctx("Where is the problem?", ("Nowhere", None), ("At an edge or corner", None), ("In the middle", None),
+             ("Across the whole screen", None)),
     ],
     "touch": [
         _q("How does the touchscreen respond?", ("Everywhere, every time", 0), ("Sometimes misses a tap", 1),
