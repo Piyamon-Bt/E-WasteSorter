@@ -71,9 +71,8 @@ export function PhotoUploader() {
           <span className="font-medium">Before you take the photos</span>
           <ul className="mt-1 list-disc space-y-1 pl-5">
             <li>
-              {state.deviceType === 'mobile'
-                ? 'Take the phone out of its case and remove any cover or sticker that hides the body. A case hides scratches, dents and cracks, so the result would be wrong.'
-                : 'Remove any cover, sleeve or skin that hides the body. A cover hides scratches, dents and cracks, so the result would be wrong.'}
+              Take the phone out of its case, and remove any cover, sleeve, skin or sticker that hides the body. A case or cover
+              hides scratches, dents and cracks, so the result would be wrong.
             </li>
             <li>Switch the device off and keep it off while you take the photos.</li>
             <li>Do not close or refresh this page: that clears the assessment and your photos.</li>
