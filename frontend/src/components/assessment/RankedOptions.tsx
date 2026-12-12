@@ -396,6 +396,11 @@ export function RankedOptions({ recommendation, services }: { recommendation: Re
                     if (!el) return
                     el.open = true
                     el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                    // Light it up so the eye lands on it after the scroll; restart the effect on a second click.
+                    el.classList.remove('spotlight')
+                    void el.offsetWidth
+                    el.classList.add('spotlight')
+                    window.setTimeout(() => el.classList.remove('spotlight'), 3200)
                   }}
                 >
                   See how the repair cost was worked out

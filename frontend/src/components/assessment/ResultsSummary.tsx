@@ -137,9 +137,6 @@ export function ResultsSummary() {
       {recommendation && recommendation.repair_advice.length > 0 && (
         <section className="space-y-4" aria-label="Repair advice">
           <Heading>Should you fix it?</Heading>
-          <p className="text-[15px] text-muted">
-            Most urgent first. Repair costs and price changes come from local shop prices, not guessed by the AI.
-          </p>
           <RepairAdviceList advice={recommendation.repair_advice} />
         </section>
       )}
