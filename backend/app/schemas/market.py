@@ -93,6 +93,14 @@ class PriceIssue(BaseModel):
     detail: str
 
 
+class PartFinding(BaseModel):
+    """One photo finding as the repair scenarios need it: the part, what was seen, and its kind."""
+
+    part: str = Field(max_length=200)
+    description: str = Field(default="", max_length=1000)
+    kind: Literal["physical_damage", "cosmetic_wear"] = "physical_damage"
+
+
 class PriceRequest(BaseModel):
     device_type: DeviceType
     identity: ConfirmedIdentity
@@ -100,6 +108,9 @@ class PriceRequest(BaseModel):
     area: str | None = Field(default=None, max_length=100)
     condition_summary: list[str] = []
     damaged_parts: list[str] = []
+    # Damage and wear findings with their descriptions. When given, they replace damaged_parts,
+    # so a small part that came off (rubber feet, a screw, a keycap) is priced as a part to buy.
+    findings: list[PartFinding] = Field(default=[], max_length=60)
     failed_checks: list[str] = []
     # True when charging failed with a charger the user knows works (accessory ruled out).
     accessory_ruled_out: bool = False

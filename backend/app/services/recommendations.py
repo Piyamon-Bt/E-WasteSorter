@@ -19,10 +19,11 @@ Financial rules (see docs/ARCHITECTURE.md):
 """
 
 import itertools
+import re
 from dataclasses import dataclass, field
 
 from ..schemas.common import Money
-from ..schemas.market import PriceRecord, RepairScenario
+from ..schemas.market import PartFinding, PriceRecord, RepairScenario
 from ..schemas.market import PriceIssue
 from ..schemas.recommendation import (
     RankedOption,
@@ -92,8 +93,42 @@ def _part_scenario(device_type: str, part: str) -> str:
     return "casing"
 
 
+# Small parts that come off and are simply bought and fitted again, not repaired in a workshop.
+SMALL_PARTS = (
+    (r"\b(rubber\s+(foot|feet|pads?|bumpers?)|foot\s+pads?|feet|foot)\b", "rubber feet"),
+    (r"\bscrews?\b", "screws"),
+    (r"\b(key\s?caps?|missing\s+keys?)\b", "keycaps"),
+    (r"\b(sim(\s+card)?\s+tray)\b", "SIM tray"),
+    (r"\b((port|dust)\s+(cover|flap|cap)s?)\b", "port cover"),
+)
+SMALL_PART_GONE = re.compile(r"\b(missing|detached|loose|fell|fallen|came off|come off|coming off|peel\w*|lost|absent|gone)\b", re.I)
+SMALL_PREFIX = "small_part:"
+
+
+def small_part(part: str, description: str = "") -> str | None:
+    """The small replaceable part a finding is about, if any.
+
+    Either the part itself is one ("Rubber feet"), or the description names one and says it is
+    missing or loose ("Underside: one rubber foot is missing"). A crack "near the rubber foot" is not.
+    """
+    for pattern, name in SMALL_PARTS:
+        if re.search(pattern, part, re.I) or (re.search(pattern, description, re.I) and SMALL_PART_GONE.search(description)):
+            return name
+    return None
+
+
+def small_need(name: str) -> str:
+    return f"Missing or loose part: {name}"
+
+
+def is_purchase(scenario_id: str) -> bool:
+    """A part the user buys: its price is the full cost, no labour needed."""
+    return scenario_id == ACCESSORY or scenario_id.startswith(SMALL_PREFIX)
+
+
 def derive_repair_scenarios(
-    device_type: str, damaged_parts: list[str], failed_checks: list[str], accessory_ruled_out: bool = False
+    device_type: str, damaged_parts: list[str], failed_checks: list[str], accessory_ruled_out: bool = False,
+    findings: list[PartFinding] | None = None,
 ) -> list[RepairScenario]:
     """One scenario per intervention; `needs` lists every finding it might address.
 
@@ -108,8 +143,19 @@ def derive_repair_scenarios(
         if need not in scenario.needs:
             scenario.needs.append(need)
 
-    for part in damaged_parts:
-        add(f"Visible damage: {part}", _part_scenario(device_type, part))
+    def add_small(name: str):
+        sid = SMALL_PREFIX + name.lower().replace(" ", "_")
+        result.setdefault(sid, RepairScenario(
+            id=sid, needs=[small_need(name)], title=f"Replacement {name}",
+            description=f"Buy replacement {name} for this model and fit them. A small part, usually without a workshop repair."))
+
+    # Findings carry the description, so "Underside: a rubber foot is missing" is a part to buy, not a casing repair.
+    for f in findings or [PartFinding(part=p) for p in damaged_parts]:
+        name = small_part(f.part, f.description)
+        if name:
+            add_small(name)
+        elif f.kind == "physical_damage":
+            add(f"Visible damage: {f.part}", _part_scenario(device_type, f.part))
     for check in failed_checks:
         if check in CHECK_NEEDS:
             need, alternatives = CHECK_NEEDS[check]
@@ -184,7 +230,7 @@ def scenario_cost(records: list[PriceRecord], scenario_id: str, currency: str) -
         parts = [r for r in rel if r.price_type == "part_price" and r.part_quality == q]
         if quotes:
             costs.append((q, _span(quotes, currency), "repair quote"))
-        elif parts and scenario_id == ACCESSORY:
+        elif parts and is_purchase(scenario_id):
             costs.append((q, _span(parts, currency), "accessory purchase"))
         elif parts and labor:
             costs.append((q, _add(_span(parts, currency), labor), "part + labor"))
@@ -225,6 +271,8 @@ def _cost_part(s: RepairScenario, records: list[PriceRecord], priced: tuple[Mone
         basis = "repair quote (part and labour)"
     elif s.id == ACCESSORY:
         basis = "price of the accessory"
+    elif is_purchase(s.id):
+        basis = "price of the part, fitted yourself"
     else:
         basis = "part price + labour"
     seen: dict[str, SourceLink] = {}
@@ -424,7 +472,8 @@ def rated_issues(snap: AssessmentSnapshot) -> tuple[list[RatedIssue], list[str],
         elif item.state == "disputed" and not (review and review.user_severity is not None):
             provisional.append(f"{obs.part} is disputed.")
         scale = part_scale(obs.part_category)
-        need = f"Visible damage: {obs.part}" if obs.kind == "physical_damage" else None
+        small = small_part(obs.part, obs.description)
+        need = small_need(small) if small else f"Visible damage: {obs.part}" if obs.kind == "physical_damage" else None
         issues.append(RatedIssue(obs.id, obs.part, "physical", level, scale.core,
                                  anchor_text(obs.part_category, level), need, obs.part_category))
     power_failed = False
@@ -534,6 +583,9 @@ def repair_advice(issues, provisional, power_failed, current: GradeResult, scena
                       "If you cannot, contact Apple, Google or Samsung support with proof of purchase.")
         elif i.kind == "safety":
             advice, reason = "inspect_first", "A suspected safety risk must be inspected by a professional before anything else."
+        elif cost is not None and i.need and i.need.startswith("Missing or loose part"):
+            advice = "optional"
+            reason = f"A small part you can buy and fit yourself for about {_money_text(cost)}. It does not need a workshop repair."
         elif not failed_unrated and i.level <= 1:
             advice, reason = "not_needed", "Minor (level 1): it does not change the grade, so repairing it rarely pays off."
         elif cost is None and i.need is None:
@@ -650,7 +702,10 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
     current_grade = device_grade(issues, provisional, power_failed_any)
     charging = next((o for o in func.outcomes if o.check_id == "charging"), None) if func else None
     accessory_ruled_out = bool(charging and charging.accessory_check == "known_working")
-    scenarios = derive_repair_scenarios(snap.device_type, [o.part for o in accepted_damage], failed, accessory_ruled_out)
+    scenarios = derive_repair_scenarios(
+        snap.device_type, [], failed, accessory_ruled_out,
+        findings=[PartFinding(part=o.part, description=o.description, kind=o.kind) for o in accepted_damage + cosmetic])
+    small_names = [s.title.removeprefix("Replacement ") for s in scenarios if s.id.startswith(SMALL_PREFIX)]
 
     # Evidence gaps that keep financial estimates conditional (never only a disclaimer).
     condition_gaps: list[str] = []
@@ -896,7 +951,7 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
     unrated = [o.label for o in fails if o.level is None]
     pending = [o.label for o in outcomes if o.status in ("unsure", "unable", "not_answered")]
     faults = [o.label.lower() for o in fails] + [o.part.lower() for o in accepted_damage]
-    restores = ", ".join(dict.fromkeys(faults))
+    restores = ", ".join(dict.fromkeys(faults + small_names))
     no_price = sorted({t.lower() for sc in estimate.scenarios for t in sc.unpriced})
     if_missing = (f"If a separate {' or '.join(no_price)} is needed, the repair costs more than shown." if no_price and cost else "")
     entries: dict[str, RankedOption] = {}

@@ -191,6 +191,7 @@ export const api = {
       area: string | null
       condition_summary: string[]
       damaged_parts: string[]
+      findings: { part: string; description: string; kind: 'physical_damage' | 'cosmetic_wear' }[]
       failed_checks: string[]
       accessory_ruled_out: boolean
       grade: Grade | null

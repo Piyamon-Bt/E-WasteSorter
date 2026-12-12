@@ -292,6 +292,9 @@ export function AssessmentProvider({ children }: { children: ReactNode }) {
               area: loc.area || null,
               condition_summary: observations.filter((o) => o.kind !== 'unassessable').map((o) => `${o.kind}: ${o.part}`),
               damaged_parts: observations.filter((o) => o.kind === 'physical_damage').map((o) => o.part),
+              findings: observations
+                .filter((o) => o.kind === 'physical_damage' || o.kind === 'cosmetic_wear')
+                .map((o) => ({ part: o.part, description: o.description, kind: o.kind as 'physical_damage' | 'cosmetic_wear' })),
               failed_checks: failed,
               accessory_ruled_out: accessoryRuledOut,
               grade: graded?.grade.grade ?? null,

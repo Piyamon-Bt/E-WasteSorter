@@ -650,3 +650,53 @@ def test_recycling_is_recommended_only_when_no_option_is_workable():
     # Does not power on and nothing can be priced: recycling is the remaining route.
     dead = recommendations.recommend(snapshot_with([], all_pass(power_on=CheckResponse(check_id="power_on", answer="fail", level=4)))).recycling
     assert dead.recommended and dead.action
+
+
+# ---- Small parts that came off are priced as a part to buy ----
+
+
+def test_a_small_part_is_recognised_only_when_it_is_the_part_or_is_missing():
+    assert recommendations.small_part("Rubber feet") == "rubber feet"
+    assert recommendations.small_part("Underside", "One rubber foot is missing at the rear left corner.") == "rubber feet"
+    assert recommendations.small_part("Bottom cover", "Two screws are missing.") == "screws"
+    assert recommendations.small_part("Keyboard", "The keycap for F5 has come off.") == "keycaps"
+    assert recommendations.small_part("Underside", "A crack runs next to the rubber foot.") is None
+    assert recommendations.small_part("Back panel", "Deep scratches.") is None
+
+
+def test_a_missing_rubber_foot_becomes_a_part_to_buy_not_a_casing_repair():
+    from app.schemas.market import PartFinding
+    foot = PartFinding(part="Underside", description="One rubber foot is missing.", kind="cosmetic_wear")
+    crack = PartFinding(part="Outer lid", description="A crack across the corner.", kind="physical_damage")
+    scuff = PartFinding(part="Palm rest", description="Light scuffs.", kind="cosmetic_wear")
+    scenarios = recommendations.derive_repair_scenarios("laptop", [], [], findings=[foot, crack, scuff])
+    assert [s.id for s in scenarios] == ["small_part:rubber_feet", "casing"]
+    assert scenarios[0].title == "Replacement rubber feet" and scenarios[0].needs == ["Missing or loose part: rubber feet"]
+    # A part price alone is the full cost: no labour is expected, so the estimate is complete.
+    price = scen(record("part_price", 150, 300, "not_applicable"), "small_part:rubber_feet")
+    est = recommendations.repair_cost(scenarios[:1], [price], "THB")
+    assert (est.cost.min, est.cost.max) == (150, 300) and est.complete
+    assert est.parts[0].basis == "price of the part, fitted yourself"
+    # Without descriptions (older callers) a part named as the small part still works.
+    assert [s.id for s in recommendations.derive_repair_scenarios("laptop", ["Rubber feet"], [])] == ["small_part:rubber_feet"]
+
+
+def test_a_missing_rubber_foot_seen_as_wear_gives_a_repair_option_with_its_price():
+    p = phys("normal")
+    wear = next(o for o in p.observations if o.kind == "cosmetic_wear")
+    p = p.model_copy(update={"observations": [wear.model_copy(update={"part": "Underside", "description": "One rubber foot is missing."})]})
+    func = fc.evaluate("mobile", p.observations, [], all_pass())
+    records = [record("buyback_offer", 8000, 8000, "working"),
+               scen(record("part_price", 150, 300, "not_applicable"), "small_part:rubber_feet")]
+    research = price_research.PriceResearch(
+        source="simulated", model=None, country="TH", identity_label="x", status="complete",
+        retrieved_at=datetime.now(timezone.utc), records=records, channels=[], repair_scenarios=[], issues=[])
+    snap = AssessmentSnapshot(device_type="mobile", physical=p, functional=func, identity=KNOWN,
+                              location=LocationChoice(country="TH"), prices=research)
+    result = recommendations.recommend(snap)
+    assert result.repair_breakdown.parts[0].title == "Replacement rubber feet"
+    assert (result.repair_breakdown.total.min, result.repair_breakdown.total.max) == (150, 300)
+    fix = ranked(result)["repair_then_reuse"]
+    assert fix.status == "ranked" and "rubber feet" in fix.reason
+    advice = next(a for a in result.repair_advice if a.repair_cost)
+    assert advice.advice == "optional" and "buy and fit yourself" in advice.reason

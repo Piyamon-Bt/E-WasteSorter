@@ -89,6 +89,8 @@ Rules:
 - If only nearby models are available, mark match_level "indicative" and explain the mismatch.
 - Every record must come from a page you actually retrieved and must cite its exact URL. Never invent prices, sales or quotes. If evidence is missing, return fewer records.
 - Repair scenarios are possibilities, not diagnoses.
+- A repair scenario whose id starts with "small_part:" is a small part the owner buys and fits (rubber feet, screws, a keycap).
+  For it, look for the part's own selling price for this model (price_type "part_price"), not a workshop repair quote.
 - device_state and condition_grade describe what the SOURCE PAGE says about the device it prices, never the user's device.
   A shop's maximum offer for an excellent device is "working" with grade "A", even when the user's device is damaged.
   Use grade A–D only when the page states a grade or a matching condition description; otherwise "unspecified".
