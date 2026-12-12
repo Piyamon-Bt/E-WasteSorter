@@ -28,22 +28,38 @@ const glossaryFor: Partial<Record<PriceType, 'buyback_offer' | 'asking_price' | 
 
 /** Prices grouped by type, the amount large, the source one tap away, the fine print folded. */
 export function PriceCards({ records }: { records: PriceRecord[] }) {
-  const groups = ORDER.map((t) => ({ type: t, items: records.filter((r) => r.price_type === t) })).filter((g) => g.items.length)
+  // Trade-in credit and recycling payouts are not what a shop pays in cash, so they get their own groups.
+  const special = (r: PriceRecord) => r.price_type === 'buyback_offer' && r.offer_kind !== 'cash'
+  const groups = [
+    ...ORDER.map((t) => ({ type: t, label: priceTypeLabels[t], muted: false, items: records.filter((r) => r.price_type === t && !special(r)) })),
+    {
+      type: 'buyback_offer' as PriceType,
+      label: 'Trade-in credit toward a new purchase (not cash, not used in the estimate)',
+      muted: true,
+      items: records.filter((r) => special(r) && r.offer_kind === 'trade_in_credit'),
+    },
+    {
+      type: 'buyback_offer' as PriceType,
+      label: 'Recycling payout (not a shop buyback price, not used in the estimate)',
+      muted: true,
+      items: records.filter((r) => special(r) && r.offer_kind === 'recycling_payout'),
+    },
+  ].filter((g) => g.items.length)
   return (
     <div className="space-y-5">
-      {groups.map(({ type, items }) => {
+      {groups.map(({ type, label, muted, items }) => {
         const Icon = priceTypeIcons[type]
-        const tone = toneClasses[priceTone[type]]
+        const tone = toneClasses[muted ? 'neutral' : priceTone[type]]
         const term = glossaryFor[type]
         return (
-          <div key={type}>
+          <div key={label}>
             <p className="mb-2 flex items-center gap-2 text-[15px] font-medium text-ink">
               <span className={`flex size-7 items-center justify-center rounded-full ${tone.pill}`}>
                 <Icon aria-hidden className="size-4" />
               </span>
-              {priceTypeLabels[type]}
+              {label}
               <span className="text-[13px] font-normal text-muted">· {items.length}</span>
-              {term && <InfoTip term={term} label={priceTypeLabels[type]} />}
+              {term && !muted && <InfoTip term={term} label={label} />}
             </p>
             <ul className="grid gap-2 sm:grid-cols-2">
               {items.map((r, i) => (
@@ -102,6 +118,7 @@ export function ShopCards({ services }: { services: LocalService[] }) {
             <p className="flex flex-wrap items-center gap-2">
               <StatusPill tone={tone}>
                 <Icon aria-hidden className="size-3" /> {serviceCategoryLabels[s.category]}
+                {!s.evidence && ' · not confirmed'}
               </StatusPill>
               {s.distance_km != null && <span className="text-[13px] text-muted">{s.distance_km} km away</span>}
               {s.simulated && <span className="text-[12px] text-muted">simulated</span>}

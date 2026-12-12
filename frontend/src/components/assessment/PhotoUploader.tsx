@@ -1,4 +1,4 @@
-import { ImagePlus, RefreshCw, Trash2 } from 'lucide-react'
+import { ImagePlus, RefreshCw, Trash2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { DETAIL_SLOT, deviceById } from '../../content/devices'
 import { preparePhoto, preparePhotos } from '../../lib/photos'
@@ -60,10 +60,20 @@ export function PhotoUploader() {
 
   return (
     <div className="space-y-10">
-      <p className="text-[15px] text-muted">
-        Assign each photo to its view. JPG, PNG, WebP or HEIC (iPhone), up to 10 MB each. The app checks that every slot is
-        filled and that photos are usable; it cannot confirm that a photo really shows the named view.
-      </p>
+      <div role="note" className="flex items-start gap-2.5 rounded-md border border-yellow-400 bg-yellow-100 px-4 py-3 text-[15px] leading-relaxed text-ink">
+        <TriangleAlert aria-hidden className="mt-[3px] size-4 shrink-0 text-warning" />
+        <span>
+          <span className="font-medium">Before you take the photos</span>
+          <ul className="mt-1 list-disc space-y-1 pl-5">
+            <li>
+              Take the phone out of its case, and remove any cover, sleeve, skin or sticker that hides the body. A case or cover
+              hides scratches, dents and cracks, so the result would be wrong.
+            </li>
+            <li>Switch the device off and keep it off while you take the photos.</li>
+            <li>Do not close or refresh this page: that clears the assessment and your photos.</li>
+          </ul>
+        </span>
+      </div>
 
       <ul className="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2" aria-label="Required views">
         {device.views.map((view) => {
@@ -158,7 +168,7 @@ export function PhotoUploader() {
       </div>
 
       <div className="space-y-3">
-        <Button onClick={analyze} disabled={missing.length > 0 || processing || busy || needsRetake.length > 0}>
+        <Button onClick={analyze} loading={processing} disabled={missing.length > 0 || busy || needsRetake.length > 0}>
           {processing ? 'Analyzing…' : 'Analyze photos'}
         </Button>
         {needsRetake.length > 0 && (

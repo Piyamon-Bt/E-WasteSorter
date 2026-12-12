@@ -1,9 +1,14 @@
 import { useState } from 'react'
 import { useAssessment } from '../../state/AssessmentContext'
 import { useNavigation } from '../../state/Navigation'
-import { buildIdentity, emptyFields, NONE, type Fields } from '../../lib/identity'
+import { buildIdentity, emptyFields, mismatchedDeviceType, NONE, type Fields } from '../../lib/identity'
 import { Button } from '../ui/Button'
 import { Notice } from '../ui/Notice'
+import { DeviceDetailsForm } from './DeviceDetailsForm'
+import { WrongDeviceType } from './WrongDeviceType'
+
+// Suggestions only: the user can also type any size (older phones, hard-disk laptops and so on).
+const STORAGE_SIZES = ['4 GB', '8 GB', '16 GB', '32 GB', '64 GB', '128 GB', '256 GB', '512 GB', '1 TB', '2 TB', '4 TB', '8 TB']
 
 export function IdentityForm() {
   const { state, actions } = useAssessment()
@@ -40,6 +45,7 @@ export function IdentityForm() {
   }
 
   const current = state.identity
+  const named = mismatchedDeviceType(state.deviceType, `${fields.brand} ${fields.model} ${fields.variant}`)
   const input = (key: keyof Fields, label: string, placeholder = '') => (
     <label className="block text-[14px] text-muted">
       {label}
@@ -89,12 +95,31 @@ export function IdentityForm() {
         {input('brand', 'Brand')}
         {input('model', 'Model')}
         {input('variant', 'Variant (optional)', 'e.g. Pro, 2021')}
-        {input('storage', 'Storage (optional)', 'e.g. 128 GB')}
+        <label className="block text-[14px] text-muted">
+          Storage (optional)
+          <input
+            list="storage-sizes"
+            value={fields.storage}
+            placeholder="Pick or type, e.g. 128 GB"
+            maxLength={80}
+            onChange={(e) => setFields({ ...fields, storage: e.target.value })}
+            className="mt-1 min-h-11 w-full rounded-md border border-line bg-white px-3 text-[15px] text-ink"
+          />
+          <datalist id="storage-sizes">
+            {STORAGE_SIZES.map((s) => (
+              <option key={s} value={s} />
+            ))}
+          </datalist>
+        </label>
         {input('ram', 'RAM (optional)', 'e.g. 8 GB')}
       </div>
 
+      <DeviceDetailsForm isIphone={state.deviceType === 'mobile' && /apple|iphone/i.test(`${fields.brand} ${fields.model}`)} />
+
+      {named && state.deviceType && <WrongDeviceType chosen={state.deviceType} actual={named} />}
+
       <div className="flex flex-wrap gap-3">
-        <Button onClick={confirm} disabled={!fields.brand.trim() || !fields.model.trim()}>
+        <Button onClick={confirm} disabled={!fields.brand.trim() || !fields.model.trim() || !!named}>
           Confirm these details
         </Button>
         <Button variant="secondary" onClick={unknown}>

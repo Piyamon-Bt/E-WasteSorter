@@ -108,7 +108,8 @@ class FunctionalEvaluation(BaseModel):
 
 # ---- Chat with the AI about one check, to capture details beyond Pass / Fail ----
 
-MAX_CHAT_TURNS = 4  # AI replies per check; the last one always summarises
+MAX_CHAT_TURNS = 4  # scripted questions per check plus the summary
+MAX_CHAT_MESSAGES = 18  # room for the chat to explain a check or ask again when an answer is unclear
 
 
 class ChatMessage(BaseModel):
@@ -131,7 +132,7 @@ class CheckChatRequest(BaseModel):
     check_id: str = Field(max_length=60)
     answer: CheckAnswer | None = None
     measurements: dict[str, float] = {}
-    messages: list[ChatMessage] = Field(default=[], max_length=2 * MAX_CHAT_TURNS + 2)
+    messages: list[ChatMessage] = Field(default=[], max_length=MAX_CHAT_MESSAGES)
     finish: bool = False  # the user asked to wrap up now
     observations: list[Observation] = []
     reviews: list[ObservationReview] = []

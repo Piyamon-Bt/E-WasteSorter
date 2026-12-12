@@ -229,3 +229,107 @@ def test_missing_key_provider_raises_not_configured(configure):
     with pytest.raises(ProviderError) as exc:
         OpenAIProvider(settings, get_tracker())
     assert exc.value.code == "not_configured"
+
+
+def _place(pid, name, lat, lng, country="TH"):
+    return {"id": pid, "displayName": {"text": name}, "addressComponents": [{"types": ["country"], "shortText": country}],
+            "location": {"latitude": lat, "longitude": lng}}
+
+
+def test_places_with_pin_search_nearest_first_inside_radius(configure, monkeypatch):
+    settings = configure(app_mode="live", google_maps_api_key="g-test")
+    bodies = []
+
+    def handler(request: httpx.Request):
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json={"places": [
+            _place("1", "Next Door", 13.751, 100.501),
+            _place("2", "Box Corner", 13.83, 100.58),  # inside the search box but ~12 km away
+        ]})
+
+    provider = GooglePlacesProvider(settings, get_tracker(), client=httpx.Client(transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr(google_places_provider, "create", lambda: provider)
+    req = ServicesRequest(device_type="mobile", country="TH", area="Bang Phli", latitude=13.75, longitude=100.5, needs=["repair"])
+    result = local_services.find(settings, "a" * 16, req, None)
+
+    body = bodies[0]
+    assert body["rankPreference"] == "DISTANCE"
+    assert "locationBias" not in body
+    box = body["locationRestriction"]["rectangle"]
+    assert box["low"]["latitude"] < 13.75 < box["high"]["latitude"]
+    assert box["low"]["longitude"] < 100.5 < box["high"]["longitude"]
+    assert body["textQuery"] == "ร้านซ่อมมือถือ"  # Thai wording, and no area name when a pin is set
+    assert [s.name for s in result.services] == ["Next Door"]  # Box Corner is past 10 km
+    assert len(bodies) == 1  # found something, so no wider search
+
+
+def test_places_without_pin_use_area_and_relevance(configure, monkeypatch):
+    settings = configure(app_mode="live", google_maps_api_key="g-test")
+    bodies = []
+
+    def handler(request: httpx.Request):
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json={"places": []})
+
+    provider = GooglePlacesProvider(settings, get_tracker(), client=httpx.Client(transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr(google_places_provider, "create", lambda: provider)
+    local_services.find(settings, "a" * 16, ServicesRequest(device_type="laptop", country="MY", area="Penang", needs=["buyback"]), None)
+    assert bodies[0]["textQuery"] == "used laptop buyback in Penang"
+    assert "rankPreference" not in bodies[0] and "locationRestriction" not in bodies[0]
+
+
+def test_places_with_pin_keep_the_five_nearest(configure, monkeypatch):
+    settings = configure(app_mode="live", google_maps_api_key="g-test")
+    sizes = []
+
+    def handler(request: httpx.Request):
+        sizes.append(json.loads(request.content)["pageSize"])
+        # Google's order is not by distance: the nearest comes last.
+        return httpx.Response(200, json={"places": [_place(str(i), f"Shop {i}", 13.75 + 0.01 * (7 - i), 100.5) for i in range(7)]})
+
+    provider = GooglePlacesProvider(settings, get_tracker(), client=httpx.Client(transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr(google_places_provider, "create", lambda: provider)
+    req = ServicesRequest(device_type="mobile", country="TH", latitude=13.75, longitude=100.5, needs=["repair"])
+    result = local_services.find(settings, "a" * 16, req, None)
+    assert sizes == [20]
+    assert [s.name for s in result.services] == ["Shop 6", "Shop 5", "Shop 4", "Shop 3", "Shop 2"]
+
+
+def _radius_handler(bodies, places_by_call):
+    def handler(request: httpx.Request):
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json={"places": places_by_call[len(bodies) - 1]})
+    return handler
+
+
+def _lat_span(body):
+    box = body["locationRestriction"]["rectangle"]
+    return box["high"]["latitude"] - box["low"]["latitude"]
+
+
+def test_places_widen_the_radius_when_none_are_close(configure, monkeypatch):
+    settings = configure(app_mode="live", google_maps_api_key="g-test")
+    bodies = []
+    far = _place("1", "Twenty km away", 13.75 + 20 / 111.32, 100.5)
+    handler = _radius_handler(bodies, [[far], [far]])  # 10 km: only a place too far; 25 km: it counts
+    provider = GooglePlacesProvider(settings, get_tracker(), client=httpx.Client(transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr(google_places_provider, "create", lambda: provider)
+    req = ServicesRequest(device_type="mobile", country="TH", latitude=13.75, longitude=100.5, needs=["repair"])
+    result = local_services.find(settings, "a" * 16, req, None)
+    assert len(bodies) == 2 and _lat_span(bodies[1]) > _lat_span(bodies[0])
+    assert [s.name for s in result.services] == ["Twenty km away"]
+    assert result.services[0].distance_km == 20.0
+    assert any("widened to 25 km" in n for n in result.notes)
+
+
+def test_places_stop_widening_at_the_largest_radius(configure, monkeypatch):
+    settings = configure(app_mode="live", google_maps_api_key="g-test")
+    bodies = []
+    handler = _radius_handler(bodies, [[], [], [], []])
+    provider = GooglePlacesProvider(settings, get_tracker(), client=httpx.Client(transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr(google_places_provider, "create", lambda: provider)
+    req = ServicesRequest(device_type="mobile", country="TH", latitude=13.75, longitude=100.5, needs=["recycling"])
+    result = local_services.find(settings, "a" * 16, req, None)
+    assert len(bodies) == 3  # 10, 25 and 50 km, then stop
+    assert result.services == []
+    assert any("No recycling places found within 50 km" in n for n in result.notes)

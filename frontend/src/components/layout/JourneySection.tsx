@@ -69,10 +69,10 @@ export function JourneySection({
               id={config.id}
               number={config.number}
               heading={config.heading}
-              intro={config.intro}
             />
           </motion.div>
-          <motion.div variants={item} data-print="static">
+          {/* Above the large faint section number, which sits behind everything. */}
+          <motion.div variants={item} data-print="static" className="relative z-10">
             {children}
           </motion.div>
         </motion.div>

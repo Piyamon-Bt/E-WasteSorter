@@ -1,9 +1,12 @@
 """Live Google Places API (New) provider: Text Search only.
 
 Docs: https://developers.google.com/maps/documentation/places/web-service/text-search
-Location bias and regionCode do not strictly filter by country, so results are
-also filtered on the address country code.
+With coordinates, results are restricted to a box around them and ranked nearest first
+(like "nearby" in Google Maps); without, they are ranked by relevance. regionCode does not
+strictly filter by country, so results are also filtered on the address country code.
 """
+
+import math
 
 import httpx
 
@@ -22,7 +25,6 @@ PRO_FIELDS = [
     "places.businessStatus",
 ]
 ENTERPRISE_FIELDS = ["places.nationalPhoneNumber", "places.websiteUri"]
-BIAS_RADIUS_M = 15000.0
 
 
 def map_http_error(status: int, body: str) -> tuple[ProviderError, bool]:
@@ -63,14 +65,15 @@ class GooglePlacesProvider:
         latitude: float | None,
         longitude: float | None,
         page_size: int = 5,
+        radius_km: float = 10.0,
     ) -> list[dict]:
         s = self.settings
         fields = PRO_FIELDS + (ENTERPRISE_FIELDS if s.places_include_contact_fields else [])
         body: dict = {"textQuery": query, "regionCode": country, "languageCode": "en", "pageSize": page_size}
         if latitude is not None and longitude is not None:
-            body["locationBias"] = {
-                "circle": {"center": {"latitude": latitude, "longitude": longitude}, "radius": BIAS_RADIUS_M}
-            }
+            # Text Search restricts only to a rectangle: the box around the circle. Callers drop the corners.
+            body["locationRestriction"] = {"rectangle": box_around(latitude, longitude, radius_km)}
+            body["rankPreference"] = "DISTANCE"
         headers = {
             "Content-Type": "application/json",
             "X-Goog-Api-Key": s.google_maps_api_key,
@@ -105,6 +108,16 @@ class GooglePlacesProvider:
             except ValueError as exc:
                 raise ProviderError("invalid_response", "Google Places returned an unreadable response.") from exc
         raise last_error or ProviderError("provider_error", "Google Places request failed.")
+
+
+def box_around(latitude: float, longitude: float, radius_km: float) -> dict:
+    """Rectangle (low/high corners) that contains a circle of radius_km around the point."""
+    dlat = radius_km / 111.32
+    dlng = radius_km / (111.32 * max(math.cos(math.radians(latitude)), 0.01))
+    return {
+        "low": {"latitude": max(latitude - dlat, -90.0), "longitude": max(longitude - dlng, -180.0)},
+        "high": {"latitude": min(latitude + dlat, 90.0), "longitude": min(longitude + dlng, 180.0)},
+    }
 
 
 def place_country(place: dict) -> str | None:

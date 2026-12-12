@@ -115,3 +115,26 @@ section[data-journey] {
     break-inside: avoid;
   }
 }
+
+/* A section the user was just sent to: a green ring and tint that stay for a moment, then fade. */
+.spotlight {
+  animation: spotlight 3s ease-out;
+}
+@keyframes spotlight {
+  0%,
+  60% {
+    background-color: color-mix(in srgb, var(--color-accent) 10%, white);
+    box-shadow: 0 0 0 3px var(--color-accent);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+/* With reduced motion the fade is skipped, so the highlight simply stays until the class is removed. */
+@media (prefers-reduced-motion: reduce) {
+  .spotlight {
+    background-color: color-mix(in srgb, var(--color-accent) 10%, white);
+    box-shadow: 0 0 0 3px var(--color-accent);
+  }
+}

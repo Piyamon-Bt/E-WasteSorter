@@ -316,6 +316,8 @@ export interface PriceRecord {
   simulated: boolean
   condition_grade: Grade | 'unspecified'
   applies_to: string | null
+  /** What a buyback offer really pays. Only cash offers count as the shop buyback baseline. */
+  offer_kind: 'cash' | 'trade_in_credit' | 'recycling_payout'
 }
 
 /** One repair intervention; `needs` lists every finding it might address (priced once). */
@@ -354,6 +356,8 @@ export interface LocalService {
   distance_kind: 'straight_line' | null
   relevance: string
   simulated: boolean
+  /** What supports the category; null = only a search match. */
+  evidence: string | null
 }
 
 export interface ServicesResult {
@@ -399,10 +403,24 @@ export interface ActionOption {
   gross_sale: Money | null
   repair_cost: Money | null
   repair_cost_complete: boolean
+  repair_cost_parts: RepairCostPart[]
+  /** Sale options: where the sale price comes from, and the pages behind it. */
+  price_basis: string
+  price_sources: { title: string; url: string }[]
   net_proceeds: Money | null
   avoided_cost: Money | null
   financial_status: 'complete' | 'conditional' | 'insufficient'
   financial_note: string
+}
+
+export interface RepairCostPart {
+  title: string
+  cost: Money | null
+  basis: string
+  sources: { title: string; url: string }[]
+  possible_for: string[]
+  alternative: boolean
+  evidence: string
 }
 
 export interface Ranking {
@@ -410,11 +428,57 @@ export interface Ranking {
   order: Action[]
   conditional: Action[]
   unranked: Action[]
+  loses_money: Action[]
   explanation: string[]
   complete: boolean
 }
 
+/** One of the four things a user can do with the device, in recommendation order. */
+export interface RankedOption {
+  action: Action
+  status: 'ranked' | 'unsuitable' | 'not_evaluated'
+  rank: number | null
+  reason: string
+  amount_label: string
+  /** Always positive; amount_kind says whether it is money in or out. */
+  amount: Money | null
+  amount_kind: 'gain' | 'cost' | 'loss' | 'mixed' | 'none'
+  amount_note: string
+  /** Thin evidence: the amount is already rounded and is shown with "about". */
+  amount_rough: boolean
+  best_for_money: boolean
+  keeps_in_use: boolean
+  next_step: string
+}
+
+/** One combination of repairs the calculation evaluated: one possible cause per finding. */
+export interface RepairScenarioTotal {
+  condition: string
+  work: string[]
+  subtotal: Money | null
+  unpriced: string[]
+  partial: string[]
+}
+
+export interface RepairBreakdown {
+  total: Money | null
+  complete: boolean
+  scenarios: RepairScenarioTotal[]
+  parts: RepairCostPart[]
+  caveat: string
+}
+
+export interface RecyclingAdvice {
+  recommended: boolean
+  reason: string
+  action: string
+}
+
 export interface RecommendationResult {
+  ranked: RankedOption[]
+  repair_breakdown: RepairBreakdown | null
+  recycling: RecyclingAdvice | null
+  headline_note: string
   options: ActionOption[]
   financial_ranking: Ranking
   resource_ranking: Ranking
@@ -425,6 +489,43 @@ export interface RecommendationResult {
   disposal_guidance: string[]
   grade: GradeResult | null
   repair_advice: RepairAdvice[]
+  buyback: BuybackEstimate | null
+}
+
+export interface BuybackLine {
+  label: string
+  detail: string
+  /** "shop" = a deduction a source page publishes; "rule" = the app's own estimate. */
+  basis: 'shop' | 'rule'
+  percent: number | null
+  value_after: Money
+}
+
+export interface BuybackEstimate {
+  status: 'estimated' | 'not_bought' | 'no_base'
+  base: Money | null
+  base_source: string
+  lines: BuybackLine[]
+  final: Money | null
+  gate_reason: string | null
+  notes: string[]
+}
+
+export type PartName = 'display' | 'battery' | 'camera' | 'logic_board'
+export type ThreeURow = 'battery' | 'front_camera' | 'rear_camera' | 'biometric' | 'mainboard' | 'storage' | 'colour'
+
+/** Optional details the user reads from the device. Sent with the snapshot; all user-reported. */
+export interface DeviceExtras {
+  model_number?: string | null
+  parts_history?: 'not_shown' | 'all_genuine' | 'has_issue' | null
+  parts?: Partial<Record<PartName, 'unknown' | 'used'>>
+  true_tone?: 'works' | 'missing' | 'not_available' | null
+  three_u?: Partial<Record<ThreeURow, 'normal' | 'not_normal' | 'na'>>
+  three_u_sales_model?: 'retail' | 'refurbished' | 'replaced' | 'demo' | null
+  os_supported?: 'yes' | 'no' | 'unknown' | null
+  upgradeable?: 'yes' | 'no' | 'unknown' | null
+  launch_price?: number | null
+  release_year?: number | null
 }
 
 export type AdviceKind =
@@ -465,4 +566,5 @@ export interface AssessmentSnapshot {
   location: LocationChoice | null
   prices: PriceResearch | null
   services: ServicesResult | null
+  extras?: DeviceExtras | null
 }

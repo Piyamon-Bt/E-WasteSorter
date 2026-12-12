@@ -28,7 +28,7 @@ CHECKS: dict[str, list[CheckDefinition]] = {
                         instructions="Can you sign out of the iCloud, Google or Samsung account on it? (iPhone: Settings → your name → Sign Out. "
                                      "Android: Settings → Accounts → Remove.) Shops cannot resell a phone still locked to an account."),
         CheckDefinition(id="charging", label="Charging", depends_on_power=False,
-                        instructions="Connect a charger and cable you know work for 10 minutes. Does a charging indicator appear? Choose Unable to test if you have no charger."),
+                        instructions="Connect a charger and cable you know work for 10 minutes. Does a charging indicator appear? Choose Unsure if you have no charger."),
         CheckDefinition(id="battery", label="Battery", depends_on_power=True,
                         instructions="How long does the battery last in normal use? If your phone shows battery health, enter it below."),
         CheckDefinition(id="display", label="Display", depends_on_power=True,
@@ -39,6 +39,10 @@ CHECKS: dict[str, list[CheckDefinition]] = {
                         instructions="Play a sound or video. Is sound clear from the speaker?"),
         CheckDefinition(id="microphone_camera", label="Microphone and cameras", depends_on_power=True,
                         instructions="Record a short video with the front and back cameras. Are picture and sound recorded?"),
+        CheckDefinition(id="camera_spots", label="Camera spots", depends_on_power=True,
+                        instructions="Wipe the back lens, then photograph a plain white wall in good light with each back camera. "
+                                     "Is the photo evenly white, with no dark spots or hazy patches? Spots that stay in the same "
+                                     "place mean dust or fungus inside the camera."),
         CheckDefinition(id="ports", label="Ports and connections", depends_on_power=True,
                         instructions="Use the ports you can reach (cable, headphone jack if present). Are connections detected?"),
     ],
@@ -49,7 +53,7 @@ CHECKS: dict[str, list[CheckDefinition]] = {
                         instructions="Can you sign out of the Apple ID (and turn off Find My Mac) or Microsoft account on it, and do you know "
                                      "the login password? Shops cannot resell a laptop still locked to an account."),
         CheckDefinition(id="charging", label="Charging", depends_on_power=False,
-                        instructions="Connect a charger you know works. Does a charging light or battery indicator show charging? Choose Unable to test if you have no charger."),
+                        instructions="Connect a charger you know works. Does a charging light or battery indicator show charging? Choose Unsure if you have no charger."),
         CheckDefinition(id="battery", label="Battery", depends_on_power=True,
                         instructions="How long does the battery last unplugged? If you can read battery health or cycle count, enter them below."),
         CheckDefinition(id="display", label="Display", depends_on_power=True,
@@ -85,7 +89,7 @@ RISK_GUIDANCE = [
 ]
 CHECK_GUIDANCE = [
     "Only do the checks you can do safely and without opening the device.",
-    "Choose Unable to test if you lack an accessory or the device does not have the feature.",
+    "Choose Unsure if you lack an accessory or the device does not have the feature.",
     "Stop if the device gets hot, smells of burning, swells or makes unusual noises.",
 ]
 

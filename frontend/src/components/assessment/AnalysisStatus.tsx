@@ -21,7 +21,7 @@ export function AnalysisStatus() {
     <div className="space-y-8">
       <div className="flex items-center gap-3">
         <span className="text-[13px] tracking-[0.08em] text-muted uppercase">Status</span>
-        <span className="text-[16px] font-medium text-ink">{statusLabel}</span>
+        <span className={`text-[16px] font-medium ${analysis.status === 'complete' ? 'text-success' : analysis.status === 'failed' ? 'text-danger' : 'text-ink'}`}>{statusLabel}</span>
       </div>
 
       <FadeSwap swapKey={analysis.status} className="space-y-5">

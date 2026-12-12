@@ -43,7 +43,7 @@ class Measure(BaseModel):
     def problem(self, value: float) -> str | None:
         """Why a value is not valid, or None."""
         if not (self.min_value <= value <= self.max_value):
-            return f"{self.label}: {value:g} is not possible. Enter {self.min_value:g}–{self.max_value:g} {self.unit}."
+            return f"{self.label}: {value:g} is not possible. Enter {self.min_value:g} to {self.max_value:g} {self.unit}."
         if self.integer and value != int(value):
             return f"{self.label}: enter a whole number of {self.unit}."
         return None

@@ -73,12 +73,12 @@ export function RepairAdviceList({ advice }: { advice: RepairAdvice[] }) {
                 {a.repair_cost && (
                   <>
                     <dt className="text-muted">Repair cost</dt>
-                    <dd className="font-medium text-ink">{formatMoney(a.repair_cost)}</dd>
+                    <dd className="font-medium text-danger">{formatMoney(a.repair_cost)}</dd>
                   </>
                 )}
                 {a.grade_after && a.grade_after !== a.grade_now && (
                   <>
-                    <dt className="text-muted">Grade after repair</dt>
+                    <dt className="text-muted">Grade if the repair fixes it</dt>
                     <dd className="text-ink">
                       {a.grade_now} → {a.grade_after}
                       {a.value_gain && <> · sale value about {formatMoney(a.value_gain)} higher</>}

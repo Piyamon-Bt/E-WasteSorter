@@ -189,12 +189,15 @@ def test_published_deductions_are_subtracted_from_the_working_price():
     assert "deductions" in option.financial_note
 
 
-def test_missing_deduction_for_an_issue_gives_no_deducted_price():
+def test_missing_deduction_for_an_issue_falls_back_to_the_app_estimate_marked_rough():
     answers = all_pass(sound=CheckResponse(check_id="sound", answer="fail", level=3),
                        display=CheckResponse(check_id="display", answer="fail", level=2))
     records = [record("buyback_offer", 8000, 9000, "working"),
                record("deduction", 1000, 1500, applies_to="check:sound")]  # nothing for the display
-    assert as_is(recommendations.recommend(snapshot_with(records, answers))).net_proceeds is None
+    option = as_is(recommendations.recommend(snapshot_with(records, answers)))
+    # No page prices this exact condition, so the as-is value is the app's buyback estimate, never "solid".
+    assert option.net_proceeds is not None and option.net_proceeds.max < 8500
+    assert option.financial_status == "conditional" and "buyback estimate" in option.financial_note
 
 
 # ---- Repair advice ----
@@ -259,9 +262,54 @@ def test_scripted_chat_asks_each_question_then_summarises(client):
     assert any("A few hours" in d for d in s["details"]) and s["likely_causes"]
 
 
-def test_after_a_pass_only_one_question_is_asked(client):
-    done = ask(client, answer="pass", replies=["A full day or more"])
+def test_after_a_pass_every_level_question_is_asked_but_no_cause_question(client):
+    second = ask(client, answer="pass", replies=["A full day or more"])
+    assert not second["done"] and "percentage" in second["reply"]
+    done = ask(client, answer="pass", replies=["A full day or more", "Never"])
     assert done["done"] and done["summary"]["suggested_level"] == 0
+    # Sound has one level question and one cause question: after a Pass only the first is asked.
+    assert ask(client, check_id="sound", answer="pass", replies=["Clear"])["done"]
+
+
+def _chat(client, check_id, turns, answer="fail"):
+    """turns: (assistant text, user text) pairs exactly as the browser would hold them."""
+    messages = []
+    for a, u in turns:
+        messages += [{"role": "assistant", "text": a}, {"role": "user", "text": u}]
+    body = {**chat_body(check_id=check_id, answer=answer), "messages": messages}
+    r = client.post("/api/checks/chat", json=body)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_a_question_from_the_user_gets_the_how_to_and_the_same_question_again(client):
+    q = "How do the ports work?"
+    back = _chat(client, "ports", [(q, "how do i check it")])
+    assert not back["done"] and back["summary"] is None
+    assert "Use the ports you can reach" in back["reply"] and q in back["reply"]
+    assert "One doesn't work" in back["quick_replies"]
+    done = _chat(client, "ports", [(q, "how do i check it"), (back["reply"], "One doesn't work")])
+    s = done["summary"]
+    assert done["done"] and s["suggested_level"] == 3
+    assert s["details"] == ["How do the ports work: One doesn't work"]  # the question is not noted as an answer
+
+
+def test_an_unclear_typed_answer_is_asked_again_with_the_choices(client, monkeypatch):
+    from app.services import text_model
+
+    monkeypatch.setattr(text_model, "classify", lambda text, examples: (None, 0.001))
+    q = "How does the touchscreen respond?"
+    again = _chat(client, "touch", [(q, "it is a bit odd")])
+    assert not again["done"] and "closest" in again["reply"] and again["quick_replies"]
+    # Still unclear after the re-asks: the chat stops asking and leaves the level to the user.
+    turns = [(q, "it is a bit odd"), (again["reply"], "odd"), (again["reply"], "odd again")]
+    done = _chat(client, "touch", turns)
+    assert done["done"] and done["summary"]["suggested_level"] is None
+
+
+def test_thai_question_is_recognised(client):
+    back = _chat(client, "ports", [("How do the ports work?", "ตรวจยังไง")])
+    assert not back["done"] and "Here is how to check" in back["reply"]
 
 
 def test_context_question_adds_a_cause_not_a_level(client):
@@ -275,10 +323,11 @@ def test_typed_answer_uses_the_local_text_model(client, monkeypatch):
     from app.services import text_model
 
     monkeypatch.setattr(text_model, "classify", lambda text, examples: (3, 0.05))
-    s = ask(client, check_id="touch", replies=["มันกดเองมั่วไปหมด"])["summary"]
-    assert s["suggested_level"] == 3 and s["confidence"] == "medium"
+    monkeypatch.setattr(text_model, "classify", lambda text, examples: (2, 0.05))
+    s = ask(client, check_id="touch", replies=["บางจุดกดไม่ค่อยติด"])["summary"]
+    assert s["suggested_level"] == 2 and s["confidence"] == "medium"
     monkeypatch.setattr(text_model, "classify", lambda text, examples: (None, 0.001))
-    s = ask(client, check_id="touch", replies=["hmm not sure how to say"])["summary"]
+    s = ask(client, check_id="touch", replies=["hmm not sure, it is odd"], finish=True)["summary"]
     assert s["suggested_level"] is None and s["confidence"] == "low" and "pick it yourself" in s["explanation"]
 
 
@@ -411,3 +460,243 @@ def test_sale_options_ask_to_sign_out_and_reset_first():
     resale = next(o for o in result.options if o.action == "resell_as_is")
     assert "sign out of iCloud / Google / Samsung" in resale.prerequisites[0]
     assert not any("for parts" in g for g in result.disposal_guidance)  # parts guidance only for grade D
+
+
+def test_an_option_that_loses_money_is_never_the_best_for_money():
+    # Screen repair (6,000) costs more than the working device sells for (1,000).
+    answers = all_pass(display=CheckResponse(check_id="display", answer="fail", level=3))
+    records = [record("buyback_offer", 1000, 1000, "working"),
+               record("repair_quote", 6000, 6000, "not_applicable").model_copy(update={"scenario_id": "display_panel"})]
+    rec = recommendations.recommend(snapshot_with(records, answers))
+    fin = rec.financial_ranking
+    assert "repair_then_resell" in fin.loses_money
+    assert "repair_then_resell" not in fin.order + fin.conditional + fin.unranked
+    assert (fin.order + fin.conditional)[0] == "resell_as_is"
+
+
+def test_sell_as_is_says_where_its_price_comes_from():
+    # Priced from the app estimate: the starting price and its page are named.
+    answers = all_pass(display=CheckResponse(check_id="display", answer="fail", level=2))
+    option = as_is(recommendations.recommend(snapshot_with([record("buyback_offer", 8000, 9000, "working")], answers)))
+    assert "buyback estimate" in option.price_basis and "8,500" in option.price_basis
+    assert [s.url for s in option.price_sources] == ["https://example.com/x"]
+    # Priced from pages for this exact condition: the channel and its pages are named.
+    option = as_is(recommendations.recommend(snapshot_with([record("buyback_offer", 8000, 9000, "working")], all_pass())))
+    assert option.price_basis.startswith("Buyback offers for a working device") and option.price_sources
+
+
+def test_keep_using_it_is_hidden_when_a_check_fails_at_level_3_or_4():
+    records = [record("buyback_offer", 8000, 9000, "working")]
+    def actions(level):
+        answers = all_pass(display=CheckResponse(check_id="display", answer="fail", level=level))
+        return [o.action for o in recommendations.recommend(snapshot_with(records, answers)).options]
+    assert "reuse" in actions(2)
+    assert "reuse" not in actions(3) and "repair_then_reuse" in actions(3)
+    assert "reuse" not in actions(4)
+
+
+def test_where_the_display_problem_is_does_not_raise_the_level(client):
+    # A mild answer followed by "Across the whole screen" used to become level 4.
+    done = _chat(client, "display", [("What do you see on the screen?", "A few dots or slightly uneven brightness"),
+                                     ("Where is the problem?", "Across the whole screen")])
+    assert done["summary"]["suggested_level"] == 1
+    assert any("Across the whole screen" in d for d in done["summary"]["details"])
+
+
+def test_typed_severe_answer_must_be_confirmed_with_a_tap(client, monkeypatch):
+    from app.services import text_model
+
+    monkeypatch.setattr(text_model, "classify", lambda text, examples: (4, 0.05))
+    q = "What do you see on the screen?"
+    back = _chat(client, "display", [(q, "it shows nothing at all")])
+    assert not back["done"] and "No image" in back["reply"] and "confirm" in back["reply"]
+    # Confirmed with a tap: level 4.
+    done = _chat(client, "display", [(q, "it shows nothing at all"), (back["reply"], "No image"), ("Where is the problem?", "Across the whole screen")])
+    assert done["summary"]["suggested_level"] == 4
+    # Never confirmed: no level is suggested, so the grade and price treat it as unconfirmed.
+    body = {**chat_body(check_id="display", answer="fail"), "finish": True,
+            "messages": [{"role": "assistant", "text": q}, {"role": "user", "text": "it shows nothing at all"}]}
+    s = client.post("/api/checks/chat", json=body).json()["summary"]
+    assert s["suggested_level"] is None and "needing confirmation" in s["explanation"]
+
+
+def ranked(result):
+    return {r.action: r for r in result.ranked}
+
+
+def test_four_options_are_ranked_with_reasons_and_labelled_amounts():
+    # Working device, nothing to repair: keep first, sell second, the repair options are unsuitable and unranked.
+    r = ranked(recommendations.recommend(snapshot_with([record("buyback_offer", 8000, 9000, "working")], all_pass())))
+    assert (r["reuse"].rank, r["resell_as_is"].rank) == (1, 2)
+    assert r["reuse"].keeps_in_use and r["resell_as_is"].best_for_money
+    assert r["resell_as_is"].amount_label == "Shop buyback offer"
+    assert r["repair_then_reuse"].status == r["repair_then_resell"].status == "unsuitable"
+    assert r["repair_then_resell"].rank is None and r["repair_then_resell"].amount is None
+
+    # Screen fails at level 3 and the repair costs more than a working one sells for.
+    answers = all_pass(display=CheckResponse(check_id="display", answer="fail", level=3))
+    records = [record("buyback_offer", 1000, 1000, "working"),
+               record("repair_quote", 6000, 6000, "not_applicable").model_copy(update={"scenario_id": "display_panel"})]
+    result = recommendations.recommend(snapshot_with(records, answers))
+    r = ranked(result)
+    assert r["reuse"].status == "unsuitable" and "display" in r["reuse"].reason
+    assert result.ranked[0].action == "resell_as_is" and r["resell_as_is"].amount_label == "Rough shop buyback estimate"
+    assert "No repair needed" not in r["resell_as_is"].reason and "unlikely to pay off" in r["resell_as_is"].reason
+    loss = r["repair_then_resell"]
+    assert loss.amount_label == "Estimated loss" and loss.amount_kind == "loss" and (loss.amount.min, loss.amount.max) == (5000, 5000)
+    assert loss.rank == max(x.rank for x in result.ranked if x.rank)
+
+
+def test_asking_price_is_labelled_as_a_reference_and_pending_checks_are_named():
+    answers = [a for a in all_pass() if a.check_id != "touch"]
+    r = ranked(recommendations.recommend(snapshot_with([record("asking_price", 9000, 9000, "working")], all_pass())))
+    assert r["resell_as_is"].amount_label in ("Reference asking price", "Rough shop buyback estimate")
+    top = recommendations.recommend(snapshot_with([record("buyback_offer", 8000, 9000, "working")], answers)).ranked[0]
+    assert "not done yet" in top.reason and "Touch" in top.next_step
+
+
+def test_trade_in_credit_is_not_used_as_the_buyback_baseline():
+    credit = record("buyback_offer", 1500, 1500, "working").model_copy(update={
+        "source_title": "Trade-in", "limitations": "Trade-in credit only, as a discount toward a new iPhone.", "source_url": "https://a.example/t"})
+    assert price_research.offer_kind(credit) == "trade_in_credit"
+    cash = record("buyback_offer", 8000, 8000, "working").model_copy(update={"source_title": "รับซื้อมือถือ เงินสด"})
+    assert price_research.offer_kind(cash) == "cash"
+    credit = credit.model_copy(update={"offer_kind": "trade_in_credit"})
+    est = recommendations.recommend(snapshot_with([credit, cash], all_pass())).buyback
+    assert est.base.min == 8000  # not the average of 1,500 and 8,000
+    assert recommendations.recommend(snapshot_with([credit], all_pass())).buyback.status == "no_base"
+
+
+def test_a_business_is_a_buyback_shop_only_with_supporting_evidence():
+    from app.services.local_services import category_evidence
+    assert category_evidence("ร้านรับซื้อมือถือมือสอง", "buyback")
+    assert category_evidence("Sunshine Primary School", "buyback") is None
+
+
+def scen(rec, scenario, level="close"):
+    return rec.model_copy(update={"scenario_id": scenario, "match_level": level})
+
+
+def test_a_severe_fault_in_one_function_limits_the_device_but_does_not_make_it_unusable():
+    sound = CheckResponse(check_id="sound", answer="fail", level=4, details=["Is it the same with headphones: Headphones sound fine"])
+    r = ranked(recommendations.recommend(snapshot_with([record("buyback_offer", 8000, 9000, "working")], all_pass(sound=sound))))
+    assert r["reuse"].status == "ranked" and "built-in speaker fails, but headphones work" in r["reuse"].reason
+    assert "Sold with its faults (sound)" in r["resell_as_is"].reason
+
+
+def test_repair_breakdown_lists_each_evaluated_scenario_and_what_has_no_price():
+    # Sound fault: the speaker itself (no price) or the board (priced). Alternatives, never added together.
+    answers = all_pass(sound=CheckResponse(check_id="sound", answer="fail", level=3))
+    records = [record("buyback_offer", 8000, 8000, "working"),
+               scen(record("repair_quote", 1500, 3000, "not_applicable"), "board_level")]
+    result = recommendations.recommend(snapshot_with(records, answers))
+    b = result.repair_breakdown
+    assert (b.total.min, b.total.max) == (1500, 3000) and not b.complete
+    by_work = {tuple(sc.work): sc for sc in b.scenarios}
+    assert by_work[("Internal board repair",)].subtotal.max == 3000 and "the sound fault needs internal board repair" in by_work[("Internal board repair",)].condition
+    assert by_work[("Speaker repair",)].subtotal is None and by_work[("Speaker repair",)].unpriced == ["Speaker repair"]
+    assert "may be higher if a separate speaker repair is needed" in b.caveat and "not a guaranteed maximum" in b.caveat
+    assert all(p.alternative for p in b.parts)
+    fix = ranked(result)["repair_then_reuse"]
+    assert fix.amount_rough and "worse" not in (fix.amount_note + ranked(result)["repair_then_resell"].amount_note)
+
+
+def test_one_confirmed_repair_and_independent_repairs_add_up():
+    one = recommendations.recommend(snapshot_with(
+        [record("buyback_offer", 8000, 8000, "working"), scen(record("repair_quote", 1000, 1500, "not_applicable"), "battery", "exact")],
+        all_pass(battery=CheckResponse(check_id="battery", answer="fail", level=3)))).repair_breakdown
+    assert len(one.scenarios) == 1 and one.complete and one.caveat == "" and one.parts[0].evidence == "Prices for this exact model."
+    two = recommendations.recommend(snapshot_with(
+        [record("buyback_offer", 8000, 8000, "working"), scen(record("repair_quote", 1000, 1500, "not_applicable"), "battery"),
+         scen(record("repair_quote", 500, 700, "not_applicable"), "port_repair")],
+        all_pass(battery=CheckResponse(check_id="battery", answer="fail", level=3),
+                 ports=CheckResponse(check_id="ports", answer="fail", level=3)))).repair_breakdown
+    assert (two.total.min, two.total.max) == (1500, 2200) and len(two.scenarios) == 1
+
+
+def test_a_similar_model_reference_is_shown_but_not_used():
+    answers = all_pass(battery=CheckResponse(check_id="battery", answer="fail", level=3))
+    records = [record("buyback_offer", 8000, 8000, "working"), scen(record("repair_quote", 900, 900, "not_applicable"), "battery", "indicative")]
+    result = recommendations.recommend(snapshot_with(records, answers))
+    assert result.repair_breakdown.total is None and "similar-model reference" in result.repair_breakdown.parts[0].evidence
+    assert ranked(result)["repair_then_reuse"].status == "not_evaluated" and ranked(result)["repair_then_resell"].amount is None
+
+
+def test_a_single_asking_price_is_a_reference_with_its_source_count_and_a_rounded_amount():
+    r = ranked(recommendations.recommend(snapshot_with([record("asking_price", 1480, 1480, "working")], all_pass())))["resell_as_is"]
+    assert r.amount_rough and r.amount.min == round(r.amount.min, -2)
+    if r.amount_label == "Reference asking price":
+        assert "From 1 listing" in r.amount_note and "not a market average" in r.amount_note
+
+
+def test_repair_then_sell_gain_loss_and_a_range_that_crosses_zero():
+    answers = all_pass(battery=CheckResponse(check_id="battery", answer="fail", level=3))
+    def fix_sell(lo, hi):
+        records = [record("buyback_offer", 8000, 8000, "working"), scen(record("repair_quote", lo, hi, "not_applicable"), "battery")]
+        return ranked(recommendations.recommend(snapshot_with(records, answers)))["repair_then_resell"]
+    assert fix_sell(1000, 1500).amount_kind == "gain" and fix_sell(1000, 1500).amount_label == "Estimated net after repair"
+    assert fix_sell(9000, 9500).amount_label == "Estimated loss" and fix_sell(9000, 9500).amount.min == 1000
+    crossing = fix_sell(7000, 9000)
+    assert crossing.amount_kind == "mixed" and crossing.amount is None and "either way" in crossing.reason
+    assert "loss of THB 1,000" in crossing.amount_note and "gain of THB 1,000" in crossing.amount_note
+
+
+def test_recycling_is_recommended_only_when_no_option_is_workable():
+    # High repair cost, but selling as it is still works: recycling is not recommended.
+    answers = all_pass(battery=CheckResponse(check_id="battery", answer="fail", level=3))
+    records = [record("buyback_offer", 8000, 8000, "working"), scen(record("repair_quote", 20000, 20000, "not_applicable"), "battery")]
+    advice = recommendations.recommend(snapshot_with(records, answers)).recycling
+    assert not advice.recommended and "high repair cost alone" in advice.reason.lower()
+    # Does not power on and nothing can be priced: recycling is the remaining route.
+    dead = recommendations.recommend(snapshot_with([], all_pass(power_on=CheckResponse(check_id="power_on", answer="fail", level=4)))).recycling
+    assert dead.recommended and dead.action
+
+
+# ---- Small parts that came off are priced as a part to buy ----
+
+
+def test_a_small_part_is_recognised_only_when_it_is_the_part_or_is_missing():
+    assert recommendations.small_part("Rubber feet") == "rubber feet"
+    assert recommendations.small_part("Underside", "One rubber foot is missing at the rear left corner.") == "rubber feet"
+    assert recommendations.small_part("Bottom cover", "Two screws are missing.") == "screws"
+    assert recommendations.small_part("Keyboard", "The keycap for F5 has come off.") == "keycaps"
+    assert recommendations.small_part("Underside", "A crack runs next to the rubber foot.") is None
+    assert recommendations.small_part("Back panel", "Deep scratches.") is None
+
+
+def test_a_missing_rubber_foot_becomes_a_part_to_buy_not_a_casing_repair():
+    from app.schemas.market import PartFinding
+    foot = PartFinding(part="Underside", description="One rubber foot is missing.", kind="cosmetic_wear")
+    crack = PartFinding(part="Outer lid", description="A crack across the corner.", kind="physical_damage")
+    scuff = PartFinding(part="Palm rest", description="Light scuffs.", kind="cosmetic_wear")
+    scenarios = recommendations.derive_repair_scenarios("laptop", [], [], findings=[foot, crack, scuff])
+    assert [s.id for s in scenarios] == ["small_part:rubber_feet", "casing"]
+    assert scenarios[0].title == "Replacement rubber feet" and scenarios[0].needs == ["Missing or loose part: rubber feet"]
+    # A part price alone is the full cost: no labour is expected, so the estimate is complete.
+    price = scen(record("part_price", 150, 300, "not_applicable"), "small_part:rubber_feet")
+    est = recommendations.repair_cost(scenarios[:1], [price], "THB")
+    assert (est.cost.min, est.cost.max) == (150, 300) and est.complete
+    assert est.parts[0].basis == "price of the part, fitted yourself"
+    # Without descriptions (older callers) a part named as the small part still works.
+    assert [s.id for s in recommendations.derive_repair_scenarios("laptop", ["Rubber feet"], [])] == ["small_part:rubber_feet"]
+
+
+def test_a_missing_rubber_foot_seen_as_wear_gives_a_repair_option_with_its_price():
+    p = phys("normal")
+    wear = next(o for o in p.observations if o.kind == "cosmetic_wear")
+    p = p.model_copy(update={"observations": [wear.model_copy(update={"part": "Underside", "description": "One rubber foot is missing."})]})
+    func = fc.evaluate("mobile", p.observations, [], all_pass())
+    records = [record("buyback_offer", 8000, 8000, "working"),
+               scen(record("part_price", 150, 300, "not_applicable"), "small_part:rubber_feet")]
+    research = price_research.PriceResearch(
+        source="simulated", model=None, country="TH", identity_label="x", status="complete",
+        retrieved_at=datetime.now(timezone.utc), records=records, channels=[], repair_scenarios=[], issues=[])
+    snap = AssessmentSnapshot(device_type="mobile", physical=p, functional=func, identity=KNOWN,
+                              location=LocationChoice(country="TH"), prices=research)
+    result = recommendations.recommend(snap)
+    assert result.repair_breakdown.parts[0].title == "Replacement rubber feet"
+    assert (result.repair_breakdown.total.min, result.repair_breakdown.total.max) == (150, 300)
+    fix = ranked(result)["repair_then_reuse"]
+    assert fix.status == "ranked" and "rubber feet" in fix.reason
+    advice = next(a for a in result.repair_advice if a.repair_cost)
+    assert advice.advice == "optional" and "buy and fit yourself" in advice.reason

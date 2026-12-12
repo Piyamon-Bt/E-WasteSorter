@@ -190,3 +190,14 @@ def test_unverified_charger_gets_explicit_no_cost_check_prerequisite():
     resell = option(result, "repair_then_resell")
     assert any("Before buying anything, test with a charger and cable you know work" in p for p in resell.prerequisites)
     assert resell.repair_cost.min > 0
+
+
+def test_repair_cost_lists_each_repair_with_its_source_pages():
+    est = repair_cost(derive_repair_scenarios("mobile", [], ["charging"]), QUOTES, "THB")
+    assert est.parts and {p.title for p in est.parts} == {s.title for s in derive_repair_scenarios("mobile", [], ["charging"])}
+    for part in est.parts:
+        if part.cost is None:
+            assert part.basis == "no price found" and part.sources == []
+        else:
+            assert part.sources and all(src.url.startswith("http") for src in part.sources)
+    assert any(p.cost for p in est.parts)

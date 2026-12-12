@@ -57,7 +57,7 @@ Backend tests never call real services. Live-mode behavior is tested with fake O
 | No local price data | Insufficient data, but the report still completes |
 | Provider failure | Price search times out and service search hits a quota error; physical results remain |
 
-Incomplete checks: answer some checks Unsure / Unable to test, or leave them blank, then save. Countries other than Thailand have no simulated prices, which shows that foreign prices are not substituted.
+Incomplete checks: answer some checks Unsure, or leave them blank, then save. Countries other than Thailand have no simulated prices, which shows that foreign prices are not substituted.
 
 ## Demo script (about 5 minutes)
 
