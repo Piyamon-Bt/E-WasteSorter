@@ -45,3 +45,15 @@ export function mismatchedDeviceType(chosen: DeviceType | null, name: string): D
   const named: DeviceType | null = LAPTOP_WORDS.test(name) ? 'laptop' : PHONE_WORDS.test(name) ? 'mobile' : null
   return chosen && named && named !== chosen ? named : null
 }
+
+/**
+ * The device type the photos point to, when it is not the type chosen in step 1.
+ * Read from the model candidates only: free text such as "an iPhone, not a laptop" names both types.
+ */
+export function photosDeviceType(chosen: DeviceType | null, suggestion: IdentitySuggestion | null | undefined): DeviceType | null {
+  const names = (suggestion?.candidates ?? []).map((c) => `${c.brand ?? ''} ${c.model ?? ''}`)
+  const other = names.map((n) => mismatchedDeviceType(chosen, n)).find(Boolean) ?? null
+  // A candidate of the chosen type means the photos are not clearly the other type.
+  const agrees = names.some((n) => (LAPTOP_WORDS.test(n) ? 'laptop' : PHONE_WORDS.test(n) ? 'mobile' : null) === chosen)
+  return agrees ? null : other
+}
