@@ -18,7 +18,6 @@ import type {
   ServicesResult,
   UserResponse,
 } from '../types/api'
-import { matchingView } from '../content/devices'
 import type { AsyncStatus, ReviewDraft, SlotPhoto } from '../types/assessment'
 
 export interface Remote<T> {
@@ -215,14 +214,8 @@ export function assessmentReducer(state: AssessmentState, action: Action): Asses
   switch (action.type) {
     case 'device/set':
       if (state.deviceType === action.deviceType) return state
-      // The photos stay: each moves to the matching view of the new type and is checked again for that view.
-      return {
-        ...invalidate(state, 'analysis'),
-        deviceType: action.deviceType,
-        photos: state.photos.map((p) => ({ ...p, slot: matchingView(p.slot, action.deviceType), check: undefined })),
-        photoProblems: { slotProblems: [], imageIssues: [] },
-        location: state.location,
-      }
+      // Views differ per device, so photos are cleared too (the provider revokes their URLs).
+      return { ...invalidate(state, 'analysis'), deviceType: action.deviceType, photos: [], location: state.location }
 
     case 'photos/set': {
       const others = state.photos.filter((p) => p.slot !== action.slot)

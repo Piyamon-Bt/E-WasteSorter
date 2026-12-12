@@ -46,19 +46,6 @@ describe('assessment reducer', () => {
     expect(s.analysis.status).toBe('idle')
   })
 
-  it('keeps the photos when the device type changes and moves them to the matching views', () => {
-    let s = assessmentReducer(createInitialState(), { type: 'device/set', deviceType: 'laptop' })
-    for (const slot of ['screen', 'lid', 'keyboard', 'underside', 'left', 'right', 'detail']) {
-      s = assessmentReducer(s, { type: slot === 'detail' ? 'photos/addDetail' : 'photos/set', slot, photo: photo(slot), photos: [photo(slot)] } as never)
-    }
-    s = assessmentReducer(s, { type: 'device/set', deviceType: 'mobile' })
-    expect(s.photos.map((p) => p.slot)).toEqual(['front', 'back', 'top', 'bottom', 'left', 'right', 'detail'])
-    expect(s.photos.every((p) => p.check === undefined)).toBe(true)
-    expect(s.analysis.status).toBe('idle')
-    s = assessmentReducer(s, { type: 'device/set', deviceType: 'laptop' })
-    expect(s.photos.map((p) => p.slot)).toEqual(['screen', 'lid', 'keyboard', 'underside', 'left', 'right', 'detail'])
-  })
-
   it('ignores a stale analysis response after the photos changed', () => {
     let s = createInitialState()
     s = assessmentReducer(s, { type: 'device/set', deviceType: 'mobile' })
