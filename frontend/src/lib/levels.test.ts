@@ -14,8 +14,8 @@ const pixels: Measure = { ...battery, id: 'dead_pixels', unit: 'dots', min_value
 
 describe('measurement input', () => {
   it('rejects impossible values', () => {
-    expect(measureProblem(battery, '120')).toMatch(/1–100/)
-    expect(measureProblem(battery, '0')).toMatch(/1–100/)
+    expect(measureProblem(battery, '120')).toMatch(/1 to 100/)
+    expect(measureProblem(battery, '0')).toMatch(/1 to 100/)
     expect(measureProblem(pixels, '2.5')).toMatch(/whole number/)
     expect(measureProblem(battery, 'abc')).toMatch(/number/)
     expect(measureProblem(pixels, 'ctrl')).toMatch(/number/)

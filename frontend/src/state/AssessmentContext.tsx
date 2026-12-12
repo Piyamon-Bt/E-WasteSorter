@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react'
 import { api, ApiError, type RequestContext } from '../services/api'
-import type { AccessoryCheck, CheckAnswer, ConfirmedIdentity, DeviceType, PriceResearch, ServicesResult, UserResponse } from '../types/api'
+import type { AccessoryCheck, CheckAnswer, ConfirmedIdentity, DeviceExtras, DeviceType, PriceResearch, ServicesResult, UserResponse } from '../types/api'
 import type { SlotPhoto } from '../types/assessment'
 import { useAnnouncer } from './Announcer'
 import {
@@ -36,6 +36,7 @@ interface AssessmentActions {
   applyChatSummary(checkId: string): void
   submitChecks(): void
   setIdentity(identity: ConfirmedIdentity): void
+  setExtras(patch: DeviceExtras): void
   setLocation(location: LocationState): void
   startResearch(): void
   downloadReport(): Promise<void>
@@ -255,6 +256,9 @@ export function AssessmentProvider({ children }: { children: ReactNode }) {
       setIdentity(identity) {
         dispatch({ type: 'identity/set', identity })
       },
+      setExtras(patch) {
+        dispatch({ type: 'extras/set', patch })
+      },
       setLocation(location) {
         dispatch({ type: 'location/set', location })
       },
@@ -288,6 +292,9 @@ export function AssessmentProvider({ children }: { children: ReactNode }) {
               area: loc.area || null,
               condition_summary: observations.filter((o) => o.kind !== 'unassessable').map((o) => `${o.kind}: ${o.part}`),
               damaged_parts: observations.filter((o) => o.kind === 'physical_damage').map((o) => o.part),
+              findings: observations
+                .filter((o) => o.kind === 'physical_damage' || o.kind === 'cosmetic_wear')
+                .map((o) => ({ part: o.part, description: o.description, kind: o.kind as 'physical_damage' | 'cosmetic_wear' })),
               failed_checks: failed,
               accessory_ruled_out: accessoryRuledOut,
               grade: graded?.grade.grade ?? null,

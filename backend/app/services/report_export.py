@@ -27,7 +27,7 @@ PRICE_TYPE_LABELS = {
 def _money(m: Money | None) -> str:
     if m is None:
         return "Insufficient data"
-    return f"{m.currency} {m.min:,.0f} – {m.max:,.0f}"
+    return f"{m.currency} {m.min:,.0f} to {m.max:,.0f}"
 
 
 def _cell(text: str | None) -> str:
@@ -144,7 +144,7 @@ def build_report(snap: AssessmentSnapshot, rec: RecommendationResult | None) -> 
             for r in p.records:
                 tag = " (SIMULATED)" if r.simulated else ""
                 add(
-                    f"| {PRICE_TYPE_LABELS[r.price_type]} | {_cell(r.item)} | {r.currency} {r.amount_min:,.0f}–{r.amount_max:,.0f} "
+                    f"| {PRICE_TYPE_LABELS[r.price_type]} | {_cell(r.item)} | {r.currency} {r.amount_min:,.0f} to {r.amount_max:,.0f} "
                     f"({r.market}) | {r.device_state} / {r.condition_grade} / {r.part_quality}{f' (for {r.applies_to})' if r.applies_to else ''} | {r.match_level}: {_cell(r.matching_conditions)} "
                     f"| [{_cell(r.source_title) or 'source'}{tag}]({r.source_url}) | {r.retrieved_at:%Y-%m-%d} | {_cell(r.limitations)} |"
                 )
@@ -186,6 +186,20 @@ def build_report(snap: AssessmentSnapshot, rec: RecommendationResult | None) -> 
     if rec is None:
         add("Not generated.")
     else:
+        if b := rec.buyback:
+            add("### Shop buyback estimate")
+            if b.status == "estimated":
+                add(f"- **A shop would probably pay about {_money(b.final)}.**")
+                add(f"- Price in top condition: {_money(b.base)}. {b.base_source}")
+                for line in b.lines:
+                    pct = f" −{line.percent:g}%" if line.percent is not None else ""
+                    src = "shop price" if line.basis == "shop" else "app estimate"
+                    add(f"- {line.label}{pct} ({src}) → {_money(line.value_after)}. {line.detail}")
+            else:
+                add(f"- {b.gate_reason or 'No estimate.'}")
+            for n in b.notes:
+                add(f"- {n}")
+            add("")
         if rec.grade:
             g = rec.grade
             add(f"**Device grade: {g.grade}**{' (provisional)' if g.provisional else ''} — {g.meaning} " + " ".join(g.reasons))
@@ -205,6 +219,38 @@ def build_report(snap: AssessmentSnapshot, rec: RecommendationResult | None) -> 
         for c in rec.conditional_findings:
             add(f"- {c}")
         add("")
+        if rec.ranked:
+            add("### Recommendation order")
+            if rec.headline_note:
+                add(rec.headline_note)
+            titles = {"reuse": "Keep using it", "resell_as_is": "Sell it as it is", "repair_then_reuse": "Fix it and keep it",
+                      "repair_then_resell": "Fix it, then sell"}
+            for r in rec.ranked:
+                where = f"{r.rank}." if r.rank else ("- Not suitable:" if r.status == "unsuitable" else "- Cannot be judged yet:")
+                money = f"{'about ' if r.amount_rough else ''}{_money(r.amount)}" if r.amount else ""
+                amount = f" {r.amount_label}: {money}." if r.amount else (f" {r.amount_label}." if r.amount_label else "")
+                add(f"{where} {titles[r.action]} — {r.reason}{amount}{(' ' + r.amount_note) if r.amount_note else ''}"
+                    f"{(' Next: ' + r.next_step) if r.next_step else ''}")
+            add("")
+        if rec.repair_breakdown:
+            b = rec.repair_breakdown
+            add("### Repair cost breakdown")
+            add(f"Estimated total: {_money(b.total) if b.total else 'cannot be estimated yet'}{'' if b.complete else ' (not complete)'}.")
+            if b.caveat:
+                add(b.caveat)
+            for sc in b.scenarios:
+                sub = _money(sc.subtotal) if sc.subtotal else f"no subtotal (no price for: {', '.join(sc.unpriced)})"
+                add(f"- {sc.condition}: {' + '.join(sc.work)} = {sub}"
+                    f"{(' — labour not included for ' + ', '.join(sc.partial)) if sc.partial else ''}")
+            for part in b.parts:
+                where = ", ".join(src.url for src in part.sources)
+                add(f"- {part.title}{' (one possible cause)' if part.alternative else ''}, for: {'; '.join(part.possible_for)} — "
+                    f"{_money(part.cost) if part.cost else 'no price found'} ({part.basis}). {part.evidence}{(' ' + where) if where else ''}")
+            add("")
+        if rec.recycling:
+            add(f"### Recycling — {'recommended' if rec.recycling.recommended else 'not needed now'}")
+            add(f"{rec.recycling.reason} {rec.recycling.action if rec.recycling.recommended else ''}".strip())
+            add("")
         for o in rec.options:
             add(f"### {o.title}")
             add(o.summary)
@@ -216,6 +262,8 @@ def build_report(snap: AssessmentSnapshot, rec: RecommendationResult | None) -> 
             add(f"- Gross sale: {_money(o.gross_sale)}; repair cost: {_money(o.repair_cost)}"
                 f"{'' if o.repair_cost_complete else ' (incomplete)'}; "
                 f"net proceeds: {_money(o.net_proceeds)}; avoided cost: {_money(o.avoided_cost)}")
+            if o.price_basis:
+                add(f"- Sale price source: {o.price_basis}" + ("".join(f" {src.url}" for src in o.price_sources)))
             add(f"- {o.financial_note}")
             for x in o.prerequisites:
                 add(f"- Prerequisite: {x}")

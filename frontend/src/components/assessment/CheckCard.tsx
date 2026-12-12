@@ -1,5 +1,4 @@
 import {
-  Ban,
   Battery,
   BatteryCharging,
   Camera,
@@ -14,8 +13,7 @@ import {
   Usb,
   Volume2,
   X,
-  type LucideIcon,
-} from 'lucide-react'
+  type LucideIcon, Aperture } from 'lucide-react'
 import { answerLabels } from '../../content/labels'
 import { toneClasses, type Tone } from '../../lib/tones'
 import { useAssessment } from '../../state/AssessmentContext'
@@ -36,6 +34,7 @@ const checkIcons: Record<string, LucideIcon> = {
   touchpad: MousePointer2,
   sound: Volume2,
   microphone_camera: Camera,
+  camera_spots: Aperture,
   ports: Usb,
 }
 
@@ -43,7 +42,6 @@ const answers: { value: CheckAnswer; icon: LucideIcon; tone: Tone }[] = [
   { value: 'pass', icon: Check, tone: 'good' },
   { value: 'fail', icon: X, tone: 'bad' },
   { value: 'unsure', icon: CircleHelp, tone: 'warn' },
-  { value: 'unable', icon: Ban, tone: 'neutral' },
 ]
 
 const accessoryOptions: { value: AccessoryCheck; label: string }[] = [
@@ -51,7 +49,7 @@ const accessoryOptions: { value: AccessoryCheck; label: string }[] = [
   { value: 'unverified', label: 'Only the original / not sure' },
 ]
 
-/** One functional check: icon, short instruction, four answer buttons, then level and measurements when needed. */
+/** One functional check: icon, short instruction, three answer buttons, then level and measurements when needed. */
 export function CheckCard({ check, unavailable }: { check: CheckDefinition; unavailable: boolean }) {
   const { state, actions } = useAssessment()
   const answer = state.checkAnswers[check.id]
@@ -80,7 +78,7 @@ export function CheckCard({ check, unavailable }: { check: CheckDefinition; unav
         <div className="mt-4 space-y-4">
           <fieldset>
             <legend className="sr-only">{check.label}: result</legend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-3 gap-2">
               {answers.map(({ value, icon: AIcon, tone }) => {
                 const checked = answer?.answer === value
                 return (

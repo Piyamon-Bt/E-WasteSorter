@@ -65,6 +65,7 @@ export function selectSnapshot(s: AssessmentState): AssessmentSnapshot | null {
       : null,
     prices: s.research.prices,
     services: s.research.services,
+    extras: s.extras,
   }
 }
 

@@ -17,12 +17,19 @@ const PIN_ICON = L.divIcon({
   iconAnchor: [11, 22],
 })
 
+function addRasterBasemap(m: L.Map) {
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  }).addTo(m)
+}
+
 const round = (n: number) => Math.round(n * 1e6) / 1e6
 
 /**
- * OpenStreetMap map (free, no API key) where the user taps or drags a pin to set their location.
+ * Map (OpenFreeMap on OpenStreetMap data; free, no API key) where the user taps or drags a pin to set their location.
  * The exact latitude and longitude are shown under the map and can also be typed in.
- * Only map tiles are fetched from OpenStreetMap; the pin itself never leaves the browser here.
+ * Only map data is fetched from OpenFreeMap; the pin itself never leaves the browser here.
  */
 export function MapPinPicker({ value, onChange }: { value: Coords | null; onChange: (c: Coords) => void }) {
   const box = useRef<HTMLDivElement>(null)
@@ -36,13 +43,21 @@ export function MapPinPicker({ value, onChange }: { value: Coords | null; onChan
   useEffect(() => {
     if (!box.current) return
     const m = L.map(box.current, { scrollWheelZoom: false }).setView(DEFAULT_CENTER, DEFAULT_ZOOM)
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    }).addTo(m)
+    // OpenFreeMap "Liberty": free vector map (no key, no limits) on OpenStreetMap data, styled closer
+    // to Google Maps. The WebGL renderer is loaded only when the map is shown; without WebGL the plain
+    // OpenStreetMap tiles are used instead.
+    let cancelled = false
+    import('./mapStyle')
+      .then(({ addVectorBasemap }) => {
+        if (!cancelled) addVectorBasemap(m)
+      })
+      .catch(() => {
+        if (!cancelled) addRasterBasemap(m)
+      })
     m.on('click', (e: L.LeafletMouseEvent) => onChangeRef.current({ latitude: round(e.latlng.lat), longitude: round(e.latlng.lng) }))
     map.current = m
     return () => {
+      cancelled = true
       m.remove()
       map.current = null
       marker.current = null

@@ -2,6 +2,7 @@ import { AlertTriangle, ImagePlus, Loader2, UserRoundPen } from 'lucide-react'
 import { useState } from 'react'
 import { viewLabel } from '../../content/devices'
 import { kindLabels, kindOrder, levelNames, levelTone, responseLabels } from '../../content/labels'
+import { photosDeviceType } from '../../lib/identity'
 import { effectiveObservation, hasOpenRisk } from '../../lib/observations'
 import { preparePhotos } from '../../lib/photos'
 import { useAssessment } from '../../state/AssessmentContext'
@@ -17,6 +18,7 @@ import { FilePickButton } from '../ui/FilePickButton'
 import { LevelPicker } from '../ui/LevelPicker'
 import { Notice } from '../ui/Notice'
 import { StatusPill } from '../ui/StatusPill'
+import { WrongDeviceType } from './WrongDeviceType'
 
 const responseOptions = (Object.keys(responseLabels) as UserResponse[]).map((value) => ({ value, label: responseLabels[value] }))
 const MAX_EXTRA = 4
@@ -275,9 +277,11 @@ export function ReviewPanel() {
   const unreviewed = selectUnreviewed(state)
   const sorted = [...result.observations].sort((a, b) => kindOrder.indexOf(a.kind) - kindOrder.indexOf(b.kind))
   const anyFollowUpRunning = Object.values(state.reviews).some((r) => r.followUpStatus === 'processing')
+  const actualType = photosDeviceType(state.deviceType, result.identity)
 
   return (
     <div className="space-y-10">
+      {actualType && state.deviceType && <WrongDeviceType chosen={state.deviceType} actual={actualType} />}
       {result.source === 'simulated' && (
         <p className="inline-block rounded-sm border border-line px-3 py-1.5 text-[14px] text-ink">
           Simulated observations — not derived from your photos.
@@ -314,10 +318,12 @@ export function ReviewPanel() {
             actions.confirmReview()
             goToSection('functionality')
           }}
-          disabled={unreviewed.length > 0 || anyFollowUpRunning || state.plan.status === 'processing'}
+          loading={state.plan.status === 'processing'}
+          disabled={unreviewed.length > 0 || anyFollowUpRunning || !!actualType}
         >
-          Continue to functional checks
+          {state.plan.status === 'processing' ? 'Preparing checks…' : 'Continue to functional checks'}
         </Button>
+        {actualType && <p className="text-[15px] text-danger">You cannot continue until the device type is corrected (see the top of this step).</p>}
         {unreviewed.length > 0 && (
           <p className="text-[15px] text-muted">Respond to every observation first ({unreviewed.length} left).</p>
         )}

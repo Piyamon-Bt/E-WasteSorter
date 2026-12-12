@@ -1,0 +1,25 @@
+{
+  "rows": 3454,
+  "target": "retention = used price / new price",
+  "validation": "5-fold cross-validation",
+  "model": {
+    "name": "HistGradientBoostingRegressor (scikit-learn)",
+    "mae": 0.1111,
+    "r2": 0.234
+  },
+  "rule_curve": {
+    "name": "BankMyCell curve by brand tier",
+    "mae": 0.1693,
+    "r2": -0.837
+  },
+  "median_only": {
+    "mae": 0.1266
+  },
+  "limits": [
+    "No condition columns: condition is handled by rules, not this model.",
+    "Devices were used 91-1,094 days: nothing is known beyond 3 years.",
+    "Only 36 iOS rows, and their retention (about 0.35) contradicts market reports that iPhones hold value best, so Apple is not exported and keeps the rule curve.",
+    "Prices are from one market (2021) and normalized."
+  ],
+  "model_beats_curve": true
+}

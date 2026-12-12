@@ -13,6 +13,7 @@ import type {
   LevelSource,
   PhysicalAssessment,
   PriceResearch,
+  DeviceExtras,
   RecommendationResult,
   ServicesResult,
   UserResponse,
@@ -80,6 +81,8 @@ export interface AssessmentState {
   checkChats: Record<string, CheckChatState>
   functional: Remote<FunctionalEvaluation>
   identity: ConfirmedIdentity | null
+  /** Optional device details (model number, parts report…) used by the buyback estimate. */
+  extras: DeviceExtras
   location: LocationState | null
   research: ResearchState
   /** Bumped when photos or device change: older analysis/follow-up responses are ignored. */
@@ -117,6 +120,7 @@ export function createInitialState(mockScenario: string | null = null): Assessme
     checkChats: {},
     functional: idle(),
     identity: null,
+    extras: {},
     location: null,
     research: idleResearch,
     analysisKey: 0,
@@ -168,6 +172,7 @@ export type Action =
   | { type: 'functional/success'; key: number; result: FunctionalEvaluation }
   | { type: 'functional/failure'; key: number; error: string }
   | { type: 'identity/set'; identity: ConfirmedIdentity }
+  | { type: 'extras/set'; patch: DeviceExtras }
   | { type: 'location/set'; location: LocationState }
   | { type: 'research/start' }
   | { type: 'research/partial'; key: number; prices?: PriceResearch; services?: ServicesResult }
@@ -196,6 +201,7 @@ function invalidate(state: AssessmentState, stage: Stage): AssessmentState {
     followUps: {},
     checkAnswers: {},
     identity: null,
+    extras: {},
   }
 }
 
@@ -373,6 +379,8 @@ export function assessmentReducer(state: AssessmentState, action: Action): Asses
 
     case 'identity/set':
       return { ...invalidate(state, 'research'), identity: action.identity }
+    case 'extras/set':
+      return { ...invalidate(state, 'research'), extras: { ...state.extras, ...action.patch } }
     case 'location/set':
       return { ...invalidate(state, 'research'), location: action.location }
 

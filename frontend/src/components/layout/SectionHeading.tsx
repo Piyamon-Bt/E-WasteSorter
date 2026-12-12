@@ -7,20 +7,19 @@ interface SectionHeadingProps {
   id: string
   number: string
   heading: string
-  intro: string
 }
 
 /** Max vertical travel (px) per layer on desktop. Deeper layers move more, so they read as further away. */
-const TRAVEL = { number: 64, heading: 14, intro: 6 }
+const TRAVEL = { number: 64, heading: 14 }
 const MOBILE_FACTOR = 0.4
 
 /**
  * Section heading with layered typographic parallax:
- * a large faint section number behind, then the heading, then the intro.
+ * a large faint section number behind, then the heading.
  * Only editorial text moves — controls below stay stationary.
  * Motion values drive transforms (no React re-renders on scroll).
  */
-export function SectionHeading({ id, number, heading, intro }: SectionHeadingProps) {
+export function SectionHeading({ id, number, heading }: SectionHeadingProps) {
   const ref = useRef<HTMLElement>(null)
   const reduced = usePrefersReducedMotion()
   const mobile = useIsMobile()
@@ -32,7 +31,6 @@ export function SectionHeading({ id, number, heading, intro }: SectionHeadingPro
   const range = (t: number) => [-t * k, t * k]
   const numberY = useTransform(progress, [0, 1], range(TRAVEL.number))
   const headingY = useTransform(progress, [0, 1], range(TRAVEL.heading))
-  const introY = useTransform(progress, [0, 1], range(TRAVEL.intro))
 
   return (
     <header ref={ref} className="relative mb-10">
@@ -60,13 +58,6 @@ export function SectionHeading({ id, number, heading, intro }: SectionHeadingPro
         >
           {heading}
         </motion.h2>
-        <motion.p
-          data-print="static"
-          style={{ y: introY }}
-          className="prose-width mt-5 text-[17px] leading-[1.65] text-muted"
-        >
-          {intro}
-        </motion.p>
       </div>
     </header>
   )

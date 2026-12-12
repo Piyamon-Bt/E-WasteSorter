@@ -1,3 +1,4 @@
+import { Loader2 } from 'lucide-react'
 import { forwardRef, type ButtonHTMLAttributes } from 'react'
 
 type Variant = 'primary' | 'secondary' | 'quiet'
@@ -13,11 +14,25 @@ const variants: Record<Variant, string> = {
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant
+  /** Work started by this button is still running: shows a spinner and blocks a second click. */
+  loading?: boolean
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'primary', className = '', type = 'button', ...rest },
+  { variant = 'primary', className = '', type = 'button', loading = false, disabled, children, ...rest },
   ref,
 ) {
-  return <button ref={ref} type={type} className={`${base} ${variants[variant]} ${className}`} {...rest} />
+  return (
+    <button
+      ref={ref}
+      type={type}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      className={`${base} ${variants[variant]} ${loading ? 'disabled:opacity-70' : ''} ${className}`}
+      {...rest}
+    >
+      {loading && <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />}
+      {children}
+    </button>
+  )
 })

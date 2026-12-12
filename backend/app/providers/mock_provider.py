@@ -216,6 +216,7 @@ def find_services(req: ServicesRequest, scenario: str) -> ServicesResult:
                 distance_kind="straight_line" if distance is not None else None,
                 relevance=relevance,
                 simulated=True,
+                evidence="Simulated: its name matches the category.",
             )
         )
     return ServicesResult(

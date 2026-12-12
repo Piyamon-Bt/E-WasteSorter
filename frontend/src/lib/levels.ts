@@ -15,7 +15,7 @@ export function measureProblem(m: Measure, raw: string): string | null {
   // Digits with an optional decimal point only: rejects "ctrl", "1e3", "+5" and "-5".
   if (!/^\d+(\.\d+)?$/.test(raw.trim())) return 'Enter a number only, like 85.'
   const value = Number(raw)
-  if (value < m.min_value || value > m.max_value) return `Enter ${m.min_value}–${m.max_value} ${m.unit}.`
+  if (value < m.min_value || value > m.max_value) return `Enter ${m.min_value} to ${m.max_value} ${m.unit}.`
   if (m.integer && !Number.isInteger(value)) return `Enter a whole number of ${m.unit}.`
   return null
 }

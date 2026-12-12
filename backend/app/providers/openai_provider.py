@@ -89,6 +89,8 @@ Rules:
 - If only nearby models are available, mark match_level "indicative" and explain the mismatch.
 - Every record must come from a page you actually retrieved and must cite its exact URL. Never invent prices, sales or quotes. If evidence is missing, return fewer records.
 - Repair scenarios are possibilities, not diagnoses.
+- A repair scenario whose id starts with "small_part:" is a small part the owner buys and fits (rubber feet, screws, a keycap).
+  For it, look for the part's own selling price for this model (price_type "part_price"), not a workshop repair quote.
 - device_state and condition_grade describe what the SOURCE PAGE says about the device it prices, never the user's device.
   A shop's maximum offer for an excellent device is "working" with grade "A", even when the user's device is damaged.
   Use grade A–D only when the page states a grade or a matching condition description; otherwise "unspecified".
@@ -96,6 +98,9 @@ Rules:
   published deduction (price_type "deduction", set applies_to to the issue id). Deductions must come from the page, never estimated.
 - For grade D (or a device that does not power on, or is locked to an account), look for "for parts" / broken-device
   buyback offers per device. Scrap prices per kilogram can be mentioned in notes, but are not price records.
+- If a buyback offer is only credit or a discount toward a new purchase, write "trade-in credit only" in limitations. If it is a recycling payout, write "recycling payout" in limitations.
+- For the price of this model in working condition, collect buyback offers and asking prices from as many different shops or
+  sites as you can find (aim for at least three different sites of each kind). The app averages them, one value per site.
 - Never adjust a price yourself for the user's condition. Report what the page says; the app does the arithmetic.
 {SAFETY_RULES}
 Reply with one JSON object only, no prose, in this shape:

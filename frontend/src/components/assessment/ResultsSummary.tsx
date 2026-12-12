@@ -1,11 +1,9 @@
-import { ArrowRight, Check, Download, Loader2, Printer, Recycle } from 'lucide-react'
+import { Check, Download, Loader2, Printer } from 'lucide-react'
 import { useState } from 'react'
 import { viewLabel } from '../../content/devices'
 import {
-  actionLabels,
   checkStatusLabels,
   formatDate,
-  formatMoney,
   kindLabels,
   kindOrder,
   priceTypeLabels,
@@ -13,16 +11,17 @@ import {
 import { effectiveObservation, hasOpenRisk, isWithdrawn } from '../../lib/observations'
 import { useAssessment } from '../../state/AssessmentContext'
 import { useNavigation } from '../../state/Navigation'
-import type { ActionOption, ProviderIssue, Ranking } from '../../types/api'
+import type { ProviderIssue } from '../../types/api'
 import { Button } from '../ui/Button'
-import { toneClasses, type Tone } from '../../lib/tones'
+import type { Tone } from '../../lib/tones'
 import { StatusPill } from '../ui/StatusPill'
-import { ResultsGlance } from './ResultsGlance'
+import { BuybackCard } from './BuybackCard'
+import { Caret } from '../ui/Caret'
+import { RankedOptions, RepairBreakdownCard, ResultsHeadline } from './RankedOptions'
 import { PriceCards, ShopCards } from './MarketCards'
-import { actionIcons, priceTypeIcons } from '../../content/icons'
-import { InfoTip } from '../ui/InfoTip'
 import { GradeCard, RepairAdviceList } from './RepairAdviceList'
 import { Notice } from '../ui/Notice'
+import { Loading } from '../ui/Loading'
 
 function Heading({ children }: { children: string }) {
   return <h3 className="text-[19px] font-medium text-ink">{children}</h3>
@@ -54,12 +53,6 @@ function Progress({ label, done }: { label: string; done: boolean }) {
   )
 }
 
-const financialStatus: Record<ActionOption['financial_status'], { label: string; tone: Tone }> = {
-  complete: { label: 'Solid estimate', tone: 'good' },
-  conditional: { label: 'Rough estimate', tone: 'warn' },
-  insufficient: { label: 'Not enough data', tone: 'neutral' },
-}
-
 const kindTone: Record<string, Tone> = {
   suspected_safety_risk: 'bad',
   physical_damage: 'bad',
@@ -70,160 +63,11 @@ const kindTone: Record<string, Tone> = {
 const checkTone = (status: string): Tone =>
   status === 'pass' ? 'good' : status === 'fail' ? 'bad' : status === 'blocked_by_safety' ? 'bad' : 'warn'
 
-function OptionCard({ option, badges }: { option: ActionOption; badges: string[] }) {
-  const isSale = option.action === 'resell_as_is' || option.action === 'repair_then_resell'
-  const status = financialStatus[option.financial_status]
-  const Icon = actionIcons[option.action]
-  return (
-    <li className={`rounded-lg border border-l-4 border-line p-5 print-break-avoid ${toneClasses[status.tone].border}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="flex items-center gap-2 text-[17px] font-semibold text-ink">
-          <Icon aria-hidden className="size-5 text-muted" />
-          {actionLabels[option.action]}
-        </h4>
-        <div className="flex flex-wrap gap-1.5">
-          {badges.map((b) => (
-            <span key={b} className="rounded-full bg-ink px-2.5 py-0.5 text-[12px] font-medium text-white">
-              {b}
-            </span>
-          ))}
-          <StatusPill tone={status.tone}>{status.label}</StatusPill>
-          <InfoTip term="estimate" label={status.label} />
-        </div>
-      </div>
-      <p className="mt-1 text-[15px] text-ink">{option.summary}</p>
-
-      <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-2 rounded-md bg-faint px-4 py-3">
-        <div>
-          <p className="flex items-center gap-1 text-[13px] text-muted">
-            {isSale ? 'You keep' : option.action === 'recycle' ? 'Value' : 'You save (not cash)'}
-            <InfoTip term={isSale ? 'net' : 'avoided_cost'} label={isSale ? 'You keep' : 'You save'} />
-          </p>
-          {(isSale ? option.net_proceeds : option.avoided_cost) ? (
-            <p className="text-[22px] font-semibold text-ink tabular-nums">
-              {formatMoney(isSale ? option.net_proceeds : option.avoided_cost)}
-            </p>
-          ) : (
-            <p className="text-[15px] text-muted">Not enough price data</p>
-          )}
-        </div>
-        {(isSale || option.action.startsWith('repair')) && (
-          <p className="pb-1 text-[13px] text-muted tabular-nums">
-            {isSale && <>Sale {formatMoney(option.gross_sale)}</>}
-            {option.action.startsWith('repair') && (
-              <>
-                {isSale ? ' − ' : ''}Repair {formatMoney(option.repair_cost)}
-                {option.repair_cost && !option.repair_cost_complete && ' (incomplete)'}
-              </>
-            )}
-          </p>
-        )}
-      </div>
-
-      {option.prerequisites[0] && (
-        <p className="mt-3 flex gap-2 text-[14px] text-ink">
-          <ArrowRight aria-hidden className="mt-0.5 size-4 shrink-0 text-accent" />
-          <span>
-            <span className="text-muted">First: </span>
-            {option.prerequisites[0]}
-          </span>
-        </p>
-      )}
-
-      <details className="mt-2 text-[14px]">
-        <summary className="min-h-9 cursor-pointer py-1 text-accent">More details</summary>
-        <div className="space-y-3 pt-1">
-          {option.sale_channels.length > 0 && (
-            <div>
-              <p className="text-[13px] text-muted">Prices found</p>
-              <ul className="mt-1 space-y-0.5 text-ink">
-                {option.sale_channels.map((c) => {
-                  const PIcon = priceTypeIcons[c.price_type]
-                  return (
-                    <li key={c.price_type + c.device_state}>
-                      <PIcon aria-hidden className="mr-1.5 inline size-3.5 align-[-2px] text-muted" />
-                      {priceTypeLabels[c.price_type]} ({c.device_state.replaceAll('_', ' ')}): {formatMoney(c.range)}{' '}
-                      <span className="text-muted">
-                        ({c.records} record{c.records === 1 ? '' : 's'}){c.used_for_calculation ? ' · used' : ''}
-                      </span>
-                      {c.note && <span className="block text-[13px] text-muted">{c.note}</span>}
-                    </li>
-                  )
-                })}
-              </ul>
-            </div>
-          )}
-          {[
-            ['Before you do this', option.prerequisites.slice(1)],
-            ['Keep in mind', option.tradeoffs],
-            ['Not certain', option.uncertainty],
-          ].map(([title, items]) =>
-            (items as string[]).length ? (
-              <div key={title as string}>
-                <p className="text-[13px] text-muted">{title as string}</p>
-                <ul className="mt-1 space-y-1 text-ink">
-                  {(items as string[]).map((x) => (
-                    <li key={x}>– {x}</li>
-                  ))}
-                </ul>
-              </div>
-            ) : null,
-          )}
-          <p className="text-[13px] text-muted">{option.financial_note}</p>
-        </div>
-      </details>
-    </li>
-  )
-}
-
-function RankingList({ title, ranking }: { title: string; ranking: Ranking }) {
-  return (
-    <div className="min-w-0">
-      <h4 className="text-[17px] font-medium text-ink">{title}</h4>
-      {ranking.order.length ? (
-        <ol className="mt-2 space-y-1.5 text-[15px] text-ink">
-          {ranking.order.map((a, i) => (
-            <li key={a} className="flex items-center gap-2">
-              <span
-                className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-medium tabular-nums ${
-                  i === 0 ? 'bg-accent text-white' : 'bg-faint text-muted'
-                }`}
-              >
-                {i + 1}
-              </span>
-              <span className={i === 0 ? 'font-semibold' : ''}>{actionLabels[a]}</span>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <p className="mt-2 text-[15px] text-muted">
-          {ranking.conditional.length ? 'No definitive ranking: the evidence is incomplete.' : 'Not enough price evidence to rank.'}
-        </p>
-      )}
-      {ranking.conditional.length > 0 && (
-        <div className="mt-2">
-          <p className="text-[14px] text-muted">Conditional (incomplete evidence):</p>
-          <ol className="list-decimal space-y-1 pl-5 text-[15px] text-ink">
-            {ranking.conditional.map((a) => (
-              <li key={a}>{actionLabels[a]}</li>
-            ))}
-          </ol>
-        </div>
-      )}
-      {!ranking.complete && <p className="mt-2 text-[14px] text-muted">Incomplete ranking.</p>}
-      <ul className="mt-2 space-y-1 text-[13px] text-muted">
-        {ranking.explanation.map((e) => (
-          <li key={e}>{e}</li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
 export function ResultsSummary() {
   const { state, actions } = useAssessment()
   const { goToSection } = useNavigation()
   const [downloadError, setDownloadError] = useState<string | null>(null)
+  const [downloading, setDownloading] = useState(false)
   const { research, analysis, functional, identity } = state
 
   if (research.status === 'idle' || !analysis.data) {
@@ -245,10 +89,13 @@ export function ResultsSummary() {
 
   async function download() {
     setDownloadError(null)
+    setDownloading(true)
     try {
       await actions.downloadReport()
     } catch (err) {
       setDownloadError(err instanceof Error ? err.message : 'The report could not be created.')
+    } finally {
+      setDownloading(false)
     }
   }
 
@@ -273,15 +120,26 @@ export function ResultsSummary() {
         </p>
       )}
 
+      {recommendation && <ResultsHeadline recommendation={recommendation} />}
+      {recommendation ? (
+        <RankedOptions recommendation={recommendation} services={services?.services ?? []} />
+      ) : (
+        research.status === 'processing' && <Loading label="Comparing the options…" />
+      )}
+
+      <details id="result-details" className="group/details scroll-mt-40 rounded-lg border border-line" data-print="open">
+        <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-5 text-[17px] font-medium text-ink">
+          <Caret className="group-open/details:rotate-90" />
+          Assessment and price details
+        </summary>
+        <div className="space-y-12 border-t border-line p-5">
+      {recommendation?.repair_breakdown && <RepairBreakdownCard breakdown={recommendation.repair_breakdown} />}
       {recommendation?.grade && <GradeCard grade={recommendation.grade} />}
-      {recommendation && <ResultsGlance />}
+      {recommendation?.buyback && <BuybackCard buyback={recommendation.buyback} />}
 
       {recommendation && recommendation.repair_advice.length > 0 && (
         <section className="space-y-4" aria-label="Repair advice">
           <Heading>Should you fix it?</Heading>
-          <p className="text-[15px] text-muted">
-            Most urgent first. Repair costs and price changes come from local shop prices, not guessed by the AI.
-          </p>
           <RepairAdviceList advice={recommendation.repair_advice} />
         </section>
       )}
@@ -354,7 +212,7 @@ export function ResultsSummary() {
       <section className="space-y-4" aria-label="Price evidence">
         <Heading>Prices we found</Heading>
         {!prices ? (
-          <p className="text-[15px] text-muted">{research.status === 'processing' ? 'Searching…' : 'Not available.'}</p>
+          research.status === 'processing' ? <Loading label="Searching…" /> : <p className="text-[15px] text-muted">Not available.</p>
         ) : (
           <>
             <p className="flex flex-wrap gap-1.5 text-[13px]">
@@ -405,7 +263,7 @@ export function ResultsSummary() {
       <section className="space-y-4" aria-label="Local services">
         <Heading>Shops near you</Heading>
         {!services ? (
-          <p className="text-[15px] text-muted">{research.status === 'processing' ? 'Searching…' : 'Not available.'}</p>
+          research.status === 'processing' ? <Loading label="Searching…" /> : <p className="text-[15px] text-muted">Not available.</p>
         ) : (
           <>
             <Issues issues={services.issues} />
@@ -424,69 +282,40 @@ export function ResultsSummary() {
         )}
       </section>
 
-      {/* 5. Options and rankings */}
-      <section className="space-y-6" aria-label="Options and rankings">
-        <Heading>All your options</Heading>
-        {!recommendation ? (
-          <p className="text-[15px] text-muted">{research.status === 'processing' ? 'Comparing…' : 'Not available.'}</p>
-        ) : (
-          <>
-            <ul className="space-y-1 text-[15px] text-ink">
-              {recommendation.conditional_findings.map((c) => (
-                <li key={c}>– {c}</li>
-              ))}
-            </ul>
-            <ul className="space-y-4">
-              {recommendation.options.map((o) => (
-                <OptionCard
-                  key={o.action}
-                  option={o}
-                  badges={[
-                    ...(o.action === recommendation.financial_ranking.order[0] ? ['Best for money'] : []),
-                    ...(o.action === recommendation.resource_ranking.order[0] ? ['Longest device life'] : []),
-                  ]}
-                />
-              ))}
-            </ul>
-            <div className="grid gap-8 sm:grid-cols-2">
-              <RankingList title="Most money" ranking={recommendation.financial_ranking} />
-              <RankingList title="Longest device life" ranking={recommendation.resource_ranking} />
-            </div>
-            {recommendation.rankings_differ && <p className="text-[15px] text-ink">{recommendation.rankings_differ}</p>}
-            {recommendation.disposal_guidance.length > 0 && (
-              <div>
-                <p className="flex items-center gap-2 text-[15px] font-medium text-ink">
-                  <Recycle aria-hidden className="size-4 text-muted" />
-                  {recommendation.grade?.grade === 'D' ? 'Selling it for parts, or recycling it' : 'If you later want to get rid of it'}
-                </p>
-                <ul className="mt-2 space-y-1.5 text-[14px] text-ink">
-                  {recommendation.disposal_guidance.map((g) => (
-                    <li key={g} className="flex gap-2">
-                      <ArrowRight aria-hidden className="mt-0.5 size-4 shrink-0 text-muted" />
-                      {g}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <ul className="space-y-1 text-[13px] text-muted">
-              {recommendation.disclaimers.map((d) => (
-                <li key={d}>{d}</li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
+      {recommendation && (
+        <section className="space-y-3" aria-label="Notes">
+          <Heading>Notes on these results</Heading>
+          <ul className="space-y-1 text-[14px] text-ink">
+            {recommendation.conditional_findings.map((c) => (
+              <li key={c}>– {c}</li>
+            ))}
+          </ul>
+          <ul className="space-y-1 text-[13px] text-muted">
+            {recommendation.disclaimers.map((d) => (
+              <li key={d}>{d}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+        </div>
+      </details>
 
       <div data-print="hide" className="flex flex-wrap gap-3">
-        <Button onClick={() => void download()} disabled={research.status === 'processing'}>
-          <Download aria-hidden className="size-4" /> Download report (Markdown)
+        <Button onClick={() => void download()} loading={downloading} disabled={research.status === 'processing'}>
+          {!downloading && <Download aria-hidden className="size-4" />} {downloading ? 'Preparing report…' : 'Download report (Markdown)'}
         </Button>
-        <Button variant="secondary" onClick={() => window.print()}>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            // Folded details would print empty, so open them first.
+            document.querySelectorAll('details').forEach((d) => (d.open = true))
+            window.print()
+          }}
+        >
           <Printer aria-hidden className="size-4" /> Print / Save as PDF
         </Button>
-        <Button variant="secondary" onClick={actions.startResearch} disabled={research.status === 'processing'}>
-          Search again
+        <Button variant="secondary" onClick={actions.startResearch} loading={research.status === 'processing'}>
+          {research.status === 'processing' ? 'Searching…' : 'Search again'}
         </Button>
       </div>
       {downloadError && (

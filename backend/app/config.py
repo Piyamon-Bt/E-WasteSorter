@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     # Local photo-quality models (backend/models/*.onnx, made by ml/export_onnx.py). Free: no API calls.
     # When a model file is missing, the check falls back to a simple edge heuristic (warnings only).
     photo_quality_models: bool = True
+    # Keep a local line per finished live assessment (backend/data/assessment_log.jsonl) as future training
+    # data for the price model. No photos, location or serial numbers. Never written in mock/demo mode or on Vercel.
+    assessment_log: bool = True
 
     # Per-assessment limits (kept in memory only)
     max_calls_per_assessment: int = 12
@@ -59,6 +62,8 @@ class Settings(BaseSettings):
     places_include_contact_fields: bool = True  # phone/website => Enterprise SKU
     places_pro_usd_per_1k: float = 32.00
     places_enterprise_usd_per_1k: float = 35.00
+    # With a pin: only shops within the first radius, nearest first; if a need finds none, try the next.
+    services_radius_steps_km: list[float] = [10.0, 25.0, 50.0]
 
     usage_ledger_path: Path = BACKEND_DIR / "data" / "usage_ledger.jsonl"
 

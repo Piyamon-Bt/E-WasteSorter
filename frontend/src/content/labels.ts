@@ -80,8 +80,9 @@ export const countries: { code: string; name: string }[] = [
 
 export function formatMoney(m: { min: number; max: number; currency: string } | null): string {
   if (!m) return 'Insufficient data'
-  const f = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 0 })
-  return m.min === m.max ? `${m.currency} ${f(m.min)}` : `${m.currency} ${f(m.min)} – ${f(m.max)}`
+  // A range is written with "to" so it is never mistaken for a minus sign; a negative number gets a real minus (−).
+  const f = (n: number) => (n < 0 ? '−' : '') + Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 0 })
+  return m.min === m.max ? `${m.currency} ${f(m.min)}` : `${m.currency} ${f(m.min)} to ${f(m.max)}`
 }
 
 export function formatDate(iso: string): string {

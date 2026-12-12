@@ -10,7 +10,7 @@ from ..schemas.recommendation import (
     RecommendationResult,
     ReportRequest,
 )
-from ..services import local_services, price_research, recommendations, report_export
+from ..services import assessment_log, local_services, price_research, recommendations, report_export
 
 router = APIRouter(prefix="/api", tags=["results"])
 
@@ -41,7 +41,9 @@ def nearby(
 
 @router.post("/recommendations", response_model=RecommendationResult)
 def recommend(snapshot: AssessmentSnapshot):
-    return recommendations.recommend(snapshot)
+    result = recommendations.recommend(snapshot)
+    assessment_log.record(get_settings(), snapshot, result)
+    return result
 
 
 @router.post("/report", response_class=PlainTextResponse)
