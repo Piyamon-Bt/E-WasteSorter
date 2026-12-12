@@ -81,6 +81,15 @@ export function FunctionalityForm() {
     return !!summary && !declined.includes(summary) && !summaryApplied(summary, state.checkAnswers[c.id])
   })
 
+  // Every check that can be done needs an answer, and a failed check needs its level. Numbers and notes stay optional.
+  const open = checks.filter((c) => !(c.depends_on_power && powerFailed))
+  const unanswered = open.filter((c) => !state.checkAnswers[c.id]?.answer)
+  const noLevel = open.filter((c) => {
+    const a = state.checkAnswers[c.id]
+    return a?.answer === 'fail' && c.anchors.length === 5 && a.level == null
+  })
+  const incomplete = unanswered.length > 0 || noLevel.length > 0
+
   function finish(add: string[]) {
     const skipped = unused.filter((c) => !add.includes(c.id)).map((c) => state.checkChats[c.id]!.summary!)
     add.forEach((id) => actions.applyChatSummary(id))
@@ -160,10 +169,19 @@ export function FunctionalityForm() {
       )}
 
       <div className="space-y-3">
-        <Button onClick={save} disabled={functional.status === 'processing'}>
+        <Button onClick={save} disabled={functional.status === 'processing' || incomplete}>
           {functional.status === 'complete' ? 'Update results' : 'Save check results'}
         </Button>
-        <p className="text-[14px] text-muted">You can save with unanswered checks; the results stay conditional.</p>
+        {incomplete ? (
+          <div role="status" className="text-[14px] text-danger">
+            <p className="font-medium">Answer every check before you continue.</p>
+            {unanswered.length > 0 && <p>Not answered: {unanswered.map((c) => c.label).join(', ')}.</p>}
+            {noLevel.length > 0 && <p>Failed, but “How bad is it?” is not chosen: {noLevel.map((c) => c.label).join(', ')}.</p>}
+            <p className="text-muted">Choose Unsure if you cannot test something. Numbers and notes are optional.</p>
+          </div>
+        ) : (
+          <p className="text-[14px] text-muted">All checks are answered.</p>
+        )}
         {functional.status === 'failed' && (
           <p role="alert" className="text-[15px] text-danger">
             {functional.error}
