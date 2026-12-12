@@ -1,7 +1,8 @@
+import { TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { useAssessment } from '../../state/AssessmentContext'
 import { useNavigation } from '../../state/Navigation'
-import { buildIdentity, emptyFields, NONE, type Fields } from '../../lib/identity'
+import { buildIdentity, emptyFields, mismatchedDeviceType, NONE, type Fields } from '../../lib/identity'
 import { Button } from '../ui/Button'
 import { Notice } from '../ui/Notice'
 import { DeviceDetailsForm } from './DeviceDetailsForm'
@@ -44,6 +45,8 @@ export function IdentityForm() {
   }
 
   const current = state.identity
+  const kind = { mobile: 'phone', laptop: 'laptop' }
+  const named = mismatchedDeviceType(state.deviceType, `${fields.brand} ${fields.model} ${fields.variant}`)
   const input = (key: keyof Fields, label: string, placeholder = '') => (
     <label className="block text-[14px] text-muted">
       {label}
@@ -113,6 +116,22 @@ export function IdentityForm() {
       </div>
 
       <DeviceDetailsForm isIphone={state.deviceType === 'mobile' && /apple|iphone/i.test(`${fields.brand} ${fields.model}`)} />
+
+      {named && state.deviceType && (
+        <div role="alert" className="rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-[15px] text-ink">
+          <p className="flex items-start gap-2 font-medium">
+            <TriangleAlert aria-hidden className="mt-[3px] size-4 shrink-0 text-warning" />
+            This looks like a {kind[named]}, but you chose {kind[state.deviceType]} in step 1.
+          </p>
+          <p className="mt-1 text-[14px]">
+            The device type sets which checks you were asked and how the price is worked out, so the result would be wrong. To fix it,
+            choose {kind[named]} in step 1. Your photos and answers will be cleared and you start again.
+          </p>
+          <Button variant="secondary" className="mt-3" onClick={() => goToSection('device')}>
+            Go to step 1
+          </Button>
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-3">
         <Button onClick={confirm} disabled={!fields.brand.trim() || !fields.model.trim()}>
