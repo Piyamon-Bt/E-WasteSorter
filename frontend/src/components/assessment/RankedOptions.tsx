@@ -226,7 +226,9 @@ export function ResultsHeadline({ recommendation }: { recommendation: Recommenda
   const outcomes = functional.data?.outcomes ?? []
   const pass = outcomes.filter((o) => o.status === 'pass').length
   const fail = outcomes.filter((o) => o.status === 'fail').length
-  const pending = outcomes.filter((o) => o.status !== 'pass' && o.status !== 'fail')
+  // Checks that cannot be done because the device does not power on are not pending: there is nothing to finish.
+  const noPower = outcomes.filter((o) => o.status === 'unavailable_power_failed')
+  const pending = outcomes.filter((o) => o.status !== 'pass' && o.status !== 'fail' && o.status !== 'unavailable_power_failed')
   const unrated = outcomes.filter((o) => o.status === 'fail' && o.level === null)
   const observations = selectEffectiveObservations(state).filter((o) => !o.withdrawn)
   const damage = observations.filter((o) => o.current.kind === 'physical_damage').length
@@ -278,7 +280,14 @@ export function ResultsHeadline({ recommendation }: { recommendation: Recommenda
             {stopped
               ? 'Stopped for safety'
               : outcomes.length
-                ? `${pass} passed · ${fail} failed · ${pending.length} not tested`
+                ? [
+                    `${pass} passed`,
+                    `${fail} failed`,
+                    (pending.length > 0 || noPower.length === 0) && `${pending.length} not tested`,
+                    noPower.length > 0 && `${noPower.length} not possible`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')
                 : 'Not recorded'}
           </dd>
           {!stopped && outcomes.length > 0 && (
@@ -308,7 +317,11 @@ export function ResultsHeadline({ recommendation }: { recommendation: Recommenda
       </dl>
 
       {!stopped && outcomes.length > 0 && pending.length === 0 && unrated.length === 0 && (
-        <p className="mt-3 text-[13px] text-muted">All {outcomes.length} checks are answered.</p>
+        <p className="mt-3 text-[13px] text-muted">
+          {noPower.length > 0
+            ? `${noPower.length} checks could not be done because the device does not power on. Nothing else is left to answer.`
+            : `All ${outcomes.length} checks are answered.`}
+        </p>
       )}
       {!stopped && (pending.length > 0 || unrated.length > 0 || !outcomes.length) && (
         <div role="note" className="mt-4 flex flex-wrap items-start justify-between gap-3 rounded-md border border-yellow-400 bg-yellow-100 px-4 py-3 text-[14px] text-ink">

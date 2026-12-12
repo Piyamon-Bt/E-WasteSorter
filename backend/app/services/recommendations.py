@@ -1099,7 +1099,11 @@ def recommend(snap: AssessmentSnapshot) -> RecommendationResult:
     ranked = [entries[a] for a in order] + [e for a, e in entries.items() if a not in order]
     headline_note = ("" if order else
                      "Have the suspected safety risk inspected before doing anything else." if safety.blocked
-                     else "No recommendation yet. Finish the functional checks, then search prices again.")
+                     else "No recommendation yet. Finish the functional checks, then search prices again." if pending
+                     else "It does not power on, and no repair or sale price was found for it. "
+                          "Get a repair quote if you want to keep it; otherwise recycle it responsibly." if power_failed
+                     else "No option could be priced for this device. Ask a repair shop or a buyback shop for a quote; "
+                          "otherwise recycle it responsibly.")
 
     workable = [entries[a] for a in order if entries[a].amount_kind != "loss"]
     recycle_action = "Back up and erase your data, then take it to an e-waste collection point. Never put it in household waste."

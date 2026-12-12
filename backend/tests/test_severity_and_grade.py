@@ -700,3 +700,11 @@ def test_a_missing_rubber_foot_seen_as_wear_gives_a_repair_option_with_its_price
     assert fix.status == "ranked" and "rubber feet" in fix.reason
     advice = next(a for a in result.repair_advice if a.repair_cost)
     assert advice.advice == "optional" and "buy and fit yourself" in advice.reason
+
+
+def test_a_device_that_does_not_power_on_is_not_told_to_finish_the_checks():
+    answers = [CheckResponse(check_id="power_on", answer="fail", level=4), CheckResponse(check_id="charging", answer="fail", level=4)]
+    result = recommendations.recommend(snapshot_with([], answers))
+    assert not any(r.rank for r in result.ranked)
+    assert "does not power on" in result.headline_note and "Finish the functional checks" not in result.headline_note
+    assert result.recycling.recommended
