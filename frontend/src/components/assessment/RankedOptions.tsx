@@ -1,4 +1,5 @@
 import { ArrowRight, Leaf, MapPin, Recycle, TriangleAlert } from 'lucide-react'
+import { Caret } from '../ui/Caret'
 import { actionIcons, priceTypeIcons } from '../../content/icons'
 import { actionLabels, formatMoney, gradeNames, priceTypeLabels } from '../../content/labels'
 import { useAssessment } from '../../state/AssessmentContext'
@@ -156,14 +157,17 @@ function OptionDetails({ option }: { option: ActionOption }) {
 }
 
 /** One shared explanation of the repair estimate, built from the scenarios the calculation actually evaluated. */
-function RepairBreakdownCard({ breakdown }: { breakdown: RepairBreakdown }) {
+export function RepairBreakdownCard({ breakdown }: { breakdown: RepairBreakdown }) {
   return (
-    <details id="repair-breakdown" className="scroll-mt-28 rounded-lg border border-line">
-      <summary className="flex min-h-12 cursor-pointer flex-wrap items-center gap-x-2 px-4 text-[15px] font-medium text-ink sm:px-5">
-        How the repair cost was worked out
-        <span className="font-normal text-muted tabular-nums">
-          · {breakdown.total ? formatMoney(breakdown.total) : 'cannot be estimated yet'}
-          {breakdown.total && !breakdown.complete && ' (not complete)'}
+    <details id="repair-breakdown" className="group/rb rounded-lg border border-line">
+      <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-4 py-2 text-[15px] font-medium text-ink sm:px-5">
+        <Caret className="group-open/rb:rotate-90" />
+        <span className="flex flex-wrap gap-x-2">
+          How the repair cost was worked out
+          <span className="font-normal text-muted tabular-nums">
+            · {breakdown.total ? formatMoney(breakdown.total) : 'cannot be estimated yet'}
+            {breakdown.total && !breakdown.complete && ' (not complete)'}
+          </span>
         </span>
       </summary>
       <div className="space-y-4 border-t border-line p-4 text-[14px] sm:p-5">
@@ -392,9 +396,12 @@ export function RankedOptions({ recommendation, services }: { recommendation: Re
                   type="button"
                   className="mt-2 min-h-9 text-[14px] text-accent underline underline-offset-2"
                   onClick={() => {
-                    const el = document.getElementById('repair-breakdown') as HTMLDetailsElement | null
+                    // The breakdown sits at the top of "Assessment and price details": open both, then light up that section.
+                    const el = document.getElementById('result-details') as HTMLDetailsElement | null
+                    const breakdown = document.getElementById('repair-breakdown') as HTMLDetailsElement | null
                     if (!el) return
                     el.open = true
+                    if (breakdown) breakdown.open = true
                     el.scrollIntoView({ behavior: 'smooth', block: 'start' })
                     // Light it up so the eye lands on it after the scroll; restart the effect on a second click.
                     el.classList.remove('spotlight')
@@ -417,8 +424,6 @@ export function RankedOptions({ recommendation, services }: { recommendation: Re
           )
         })}
       </ol>
-
-      {recommendation.repair_breakdown && <RepairBreakdownCard breakdown={recommendation.repair_breakdown} />}
 
       {recommendation.recycling && (
         <div className={`rounded-lg border p-4 sm:p-5 ${recommendation.recycling.recommended ? 'border-ink' : 'border-line'}`}>

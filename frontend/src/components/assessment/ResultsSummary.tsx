@@ -16,7 +16,8 @@ import { Button } from '../ui/Button'
 import type { Tone } from '../../lib/tones'
 import { StatusPill } from '../ui/StatusPill'
 import { BuybackCard } from './BuybackCard'
-import { RankedOptions, ResultsHeadline } from './RankedOptions'
+import { Caret } from '../ui/Caret'
+import { RankedOptions, RepairBreakdownCard, ResultsHeadline } from './RankedOptions'
 import { PriceCards, ShopCards } from './MarketCards'
 import { GradeCard, RepairAdviceList } from './RepairAdviceList'
 import { Notice } from '../ui/Notice'
@@ -126,11 +127,13 @@ export function ResultsSummary() {
         research.status === 'processing' && <Loading label="Comparing the options…" />
       )}
 
-      <details className="group rounded-lg border border-line" data-print="open">
-        <summary className="flex min-h-12 cursor-pointer items-center px-5 text-[17px] font-medium text-ink">
+      <details id="result-details" className="group/details scroll-mt-40 rounded-lg border border-line" data-print="open">
+        <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-5 text-[17px] font-medium text-ink">
+          <Caret className="group-open/details:rotate-90" />
           Assessment and price details
         </summary>
         <div className="space-y-12 border-t border-line p-5">
+      {recommendation?.repair_breakdown && <RepairBreakdownCard breakdown={recommendation.repair_breakdown} />}
       {recommendation?.grade && <GradeCard grade={recommendation.grade} />}
       {recommendation?.buyback && <BuybackCard buyback={recommendation.buyback} />}
 
