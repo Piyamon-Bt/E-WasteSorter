@@ -4,7 +4,7 @@ import { actionLabels, formatMoney, gradeNames, priceTypeLabels } from '../../co
 import { useAssessment } from '../../state/AssessmentContext'
 import { useNavigation } from '../../state/Navigation'
 import { selectEffectiveObservations } from '../../state/selectors'
-import type { ActionOption, LocalService, RankedOption, RecommendationResult } from '../../types/api'
+import type { ActionOption, LocalService, RankedOption, RecommendationResult, RepairBreakdown } from '../../types/api'
 import { StatusPill } from '../ui/StatusPill'
 
 function siteName(url: string, title = '') {
@@ -43,6 +43,7 @@ function Amount({ r, large = false }: { r: RankedOption; large?: boolean }) {
       <span className="text-muted">{r.amount_label}</span>
       {r.amount && (
         <span className={`font-semibold whitespace-nowrap tabular-nums ${large ? 'text-[22px]' : 'text-[18px]'} ${out ? 'text-danger' : 'text-ink'}`}>
+          {r.amount_rough && <span className="font-normal">about </span>}
           {formatMoney(r.amount)}
         </span>
       )}
@@ -104,8 +105,8 @@ function OptionDetails({ option }: { option: ActionOption }) {
         <p className="text-ink tabular-nums">
           Resale estimate {formatMoney(option.gross_sale)}
           <span className="text-danger">
-            {' − '}repair {formatMoney(option.repair_cost)}
-            {option.repair_cost && !option.repair_cost_complete && ' (incomplete)'}
+            {' − '}estimated repair {formatMoney(option.repair_cost)}
+            {option.repair_cost && !option.repair_cost_complete && ' (priced scenarios only)'}
           </span>
         </p>
       )}
@@ -116,24 +117,6 @@ function OptionDetails({ option }: { option: ActionOption }) {
             {option.price_basis}
             <Sources sources={option.price_sources} />
           </p>
-        </div>
-      )}
-      {option.repair_cost_parts.length > 0 && (
-        <div>
-          <p className="text-muted">Where the repair cost comes from</p>
-          <ul className="mt-1 space-y-1 text-ink">
-            {option.repair_cost_parts.map((p) => (
-              <li key={p.title}>
-                <span className="font-medium">{p.title}:</span>{' '}
-                <span className={`tabular-nums ${p.cost ? 'text-danger' : ''}`}>{p.cost ? formatMoney(p.cost) : 'no price found'}</span>
-                {p.cost && <span className="text-muted"> · {p.basis}</span>}
-                <Sources sources={p.sources} />
-              </li>
-            ))}
-          </ul>
-          {!option.repair_cost_complete && (
-            <p className="mt-1 text-muted">Incomplete: at least one repair above has no full price, so the real cost can be higher.</p>
-          )}
         </div>
       )}
       {option.sale_channels.length > 0 && (
@@ -161,7 +144,7 @@ function OptionDetails({ option }: { option: ActionOption }) {
             <li key={p} className="flex gap-2">
               <ArrowRight aria-hidden className="mt-0.5 size-4 shrink-0 text-accent" />
               <span>
-                {i === 0 && <span className="text-muted">First: </span>}
+                {i === 0 && <span className="text-muted">Before you do this: </span>}
                 {p}
               </span>
             </li>
@@ -169,6 +152,61 @@ function OptionDetails({ option }: { option: ActionOption }) {
         </ul>
       )}
     </div>
+  )
+}
+
+/** One shared explanation of the repair estimate, built from the scenarios the calculation actually evaluated. */
+function RepairBreakdownCard({ breakdown }: { breakdown: RepairBreakdown }) {
+  return (
+    <details id="repair-breakdown" className="scroll-mt-28 rounded-lg border border-line">
+      <summary className="flex min-h-12 cursor-pointer flex-wrap items-center gap-x-2 px-4 text-[15px] font-medium text-ink sm:px-5">
+        How the repair cost was worked out
+        <span className="font-normal text-muted tabular-nums">
+          · {breakdown.total ? formatMoney(breakdown.total) : 'cannot be estimated yet'}
+          {breakdown.total && !breakdown.complete && ' (not complete)'}
+        </span>
+      </summary>
+      <div className="space-y-4 border-t border-line p-4 text-[14px] sm:p-5">
+        {breakdown.caveat && <p className="text-ink">{breakdown.caveat}</p>}
+        <div>
+          <p className="text-muted">
+            {breakdown.scenarios.length > 1 ? 'Scenarios compared: only one of these applies' : 'What the total covers'}
+          </p>
+          <ul className="mt-2 space-y-2">
+            {breakdown.scenarios.map((sc) => (
+              <li key={sc.condition + sc.work.join()} className="rounded-md bg-faint px-3 py-2">
+                <p className="text-ink">{sc.condition}</p>
+                <p className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-4 text-ink">
+                  <span className="text-muted">{sc.work.join(' + ')}</span>
+                  <span className={`font-medium tabular-nums ${sc.subtotal ? 'text-danger' : 'text-muted'}`}>
+                    {sc.subtotal ? formatMoney(sc.subtotal) : 'no subtotal'}
+                  </span>
+                </p>
+                {sc.unpriced.length > 0 && <p className="mt-0.5 text-[13px] text-muted">No price found for: {sc.unpriced.join(', ')}. Not counted as zero.</p>}
+                {sc.partial.length > 0 && <p className="mt-0.5 text-[13px] text-muted">Labour not included for: {sc.partial.join(', ')}.</p>}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <p className="text-muted">Each repair and the prices behind it</p>
+          <ul className="mt-2 space-y-2 text-ink">
+            {breakdown.parts.map((p) => (
+              <li key={p.title}>
+                <span className="font-medium">{p.title}</span>
+                {p.alternative && <span className="text-muted"> (a possible repair, not confirmed)</span>}:{' '}
+                <span className={`tabular-nums ${p.cost ? 'text-danger' : ''}`}>{p.cost ? formatMoney(p.cost) : 'no price found'}</span>
+                {p.cost && <span className="text-muted"> · {p.basis}</span>}
+                <Sources sources={p.sources} />
+                <span className="block text-[13px] text-muted">
+                  For: {p.possible_for.join('; ')}. {p.evidence}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </details>
   )
 }
 
@@ -207,6 +245,15 @@ export function ResultsHeadline({ recommendation }: { recommendation: Recommenda
           <div className="mt-2">
             <Amount r={top} />
           </div>
+          {top.next_step && (
+            <p className="mt-3 flex gap-2 text-[15px] text-ink">
+              <ArrowRight aria-hidden className="mt-1 size-4 shrink-0 text-accent" />
+              <span>
+                <span className="text-muted">Next: </span>
+                {top.next_step}
+              </span>
+            </p>
+          )}
         </>
       ) : (
         <h3 className="mt-2 text-[20px] leading-snug font-semibold text-ink">{recommendation.headline_note}</h3>
@@ -219,9 +266,10 @@ export function ResultsHeadline({ recommendation }: { recommendation: Recommenda
             {grade ? `${grade.grade} · ${gradeNames[grade.grade]}` : 'Not graded'}
             {grade?.provisional && <span className="font-normal text-warning"> (could change)</span>}
           </dd>
+          {grade?.reasons[0] && <dd className="mt-0.5 text-[13px] text-muted">Decided by: {grade.reasons[0]}</dd>}
         </div>
         <div>
-          <dt className="text-muted">Functional checks (your answers)</dt>
+          <dt className="text-muted">Your checks</dt>
           <dd className="mt-0.5 font-medium text-ink">
             {stopped
               ? 'Stopped for safety'
@@ -229,11 +277,28 @@ export function ResultsHeadline({ recommendation }: { recommendation: Recommenda
                 ? `${pass} passed · ${fail} failed · ${pending.length} not tested`
                 : 'Not recorded'}
           </dd>
+          {!stopped && outcomes.length > 0 && (
+            <dd className="mt-0.5 text-[13px] text-muted">
+              {fail
+                ? `Your checks identified ${fail} functional issue${fail === 1 ? '' : 's'}: ${outcomes
+                    .filter((o) => o.status === 'fail')
+                    .map((o) => o.label)
+                    .join(', ')}.`
+                : 'Your checks identified no functional issue.'}
+            </dd>
+          )}
         </div>
         <div>
-          <dt className="text-muted">Seen in the photos</dt>
+          <dt className="text-muted">Photos</dt>
           <dd className="mt-0.5 font-medium text-ink">
             {damage || wear ? [damage && `${damage} damage`, wear && `${wear} cosmetic wear`].filter(Boolean).join(' · ') : 'No visible damage'}
+          </dd>
+          <dd className="mt-0.5 text-[13px] text-muted">
+            {damage
+              ? 'Photos showed physical damage. This is separate from how the device works.'
+              : wear
+                ? 'Photos showed cosmetic wear only.'
+                : 'Photos showed no damage. They cannot show how the device works.'}
           </dd>
         </div>
       </dl>
@@ -269,7 +334,6 @@ export function ResultsHeadline({ recommendation }: { recommendation: Recommenda
 /** The four options in recommendation order, each with one reason, one labelled number and its details folded away. */
 export function RankedOptions({ recommendation, services }: { recommendation: RecommendationResult; services: LocalService[] }) {
   const byAction = (a: string) => recommendation.options.find((o) => o.action === a)
-  const hasD = recommendation.grade?.grade === 'D'
   return (
     <section aria-label="Your options" className="space-y-4">
       <h3 className="text-[19px] font-medium text-ink">Your options, best first</h3>
@@ -314,10 +378,33 @@ export function RankedOptions({ recommendation, services }: { recommendation: Re
                   {r.amount_note && <p className="mt-0.5 text-[13px] text-muted">{r.amount_note}</p>}
                 </div>
               )}
+              {r.next_step && (
+                <p className="mt-2 flex gap-2 text-[14px] text-ink">
+                  <ArrowRight aria-hidden className="mt-0.5 size-4 shrink-0 text-accent" />
+                  <span>
+                    <span className="text-muted">Next: </span>
+                    {r.next_step}
+                  </span>
+                </p>
+              )}
+              {recommendation.repair_breakdown && (r.action === 'repair_then_reuse' || r.action === 'repair_then_resell') && r.status !== 'unsuitable' && (
+                <button
+                  type="button"
+                  className="mt-2 min-h-9 text-[14px] text-accent underline underline-offset-2"
+                  onClick={() => {
+                    const el = document.getElementById('repair-breakdown') as HTMLDetailsElement | null
+                    if (!el) return
+                    el.open = true
+                    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  }}
+                >
+                  See how the repair cost was worked out
+                </button>
+              )}
               {need && r.status !== 'unsuitable' && <NearbyLinks services={services} category={need} />}
-              {option && !off && (
+              {option && !off && (option.price_basis || option.sale_channels.length > 0 || option.prerequisites.length > 0) && (
                 <details className="mt-2 text-[14px]">
-                  <summary className="min-h-9 cursor-pointer py-1 text-accent">Calculation, sources and first steps</summary>
+                  <summary className="min-h-9 cursor-pointer py-1 text-accent">Price sources and other steps</summary>
                   <OptionDetails option={option} />
                 </details>
               )}
@@ -326,24 +413,38 @@ export function RankedOptions({ recommendation, services }: { recommendation: Re
         })}
       </ol>
 
-      {recommendation.disposal_guidance.length > 0 && (
-        <div className="rounded-lg border border-line p-4 sm:p-5">
+      {recommendation.repair_breakdown && <RepairBreakdownCard breakdown={recommendation.repair_breakdown} />}
+
+      {recommendation.recycling && (
+        <div className={`rounded-lg border p-4 sm:p-5 ${recommendation.recycling.recommended ? 'border-ink' : 'border-line'}`}>
           <p className="flex items-center gap-2 text-[15px] font-medium text-ink">
             <Recycle aria-hidden className="size-4 shrink-0 text-muted" />
-            {hasD || !recommendation.ranked.some((r) => r.rank) ? 'Recycling or selling for parts is worth considering' : 'Recycling: only when none of the options above fits'}
+            {recommendation.recycling.recommended ? 'Recycling is recommended' : 'Recycling'}
           </p>
+          <p className="mt-1 text-[14px] text-ink">{recommendation.recycling.reason}</p>
+          {recommendation.recycling.recommended && (
+            <p className="mt-2 flex gap-2 text-[14px] text-ink">
+              <ArrowRight aria-hidden className="mt-0.5 size-4 shrink-0 text-accent" />
+              <span>
+                <span className="text-muted">Next: </span>
+                {recommendation.recycling.action}
+              </span>
+            </p>
+          )}
           <NearbyLinks services={services} category="recycling" />
-          <details className="mt-2 text-[14px]">
-            <summary className="min-h-9 cursor-pointer py-1 text-accent">How to recycle it safely</summary>
-            <ul className="mt-1 space-y-1.5 text-ink">
-              {recommendation.disposal_guidance.map((g) => (
-                <li key={g} className="flex gap-2">
-                  <ArrowRight aria-hidden className="mt-0.5 size-4 shrink-0 text-muted" />
-                  {g}
-                </li>
-              ))}
-            </ul>
-          </details>
+          {recommendation.disposal_guidance.length > 0 && (
+            <details className="mt-2 text-[14px]">
+              <summary className="min-h-9 cursor-pointer py-1 text-accent">How to recycle it safely</summary>
+              <ul className="mt-1 space-y-1.5 text-ink">
+                {recommendation.disposal_guidance.map((g) => (
+                  <li key={g} className="flex gap-2">
+                    <ArrowRight aria-hidden className="mt-0.5 size-4 shrink-0 text-muted" />
+                    {g}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </div>
       )}
     </section>

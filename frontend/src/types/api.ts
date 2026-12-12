@@ -418,6 +418,9 @@ export interface RepairCostPart {
   cost: Money | null
   basis: string
   sources: { title: string; url: string }[]
+  possible_for: string[]
+  alternative: boolean
+  evidence: string
 }
 
 export interface Ranking {
@@ -441,12 +444,40 @@ export interface RankedOption {
   amount: Money | null
   amount_kind: 'gain' | 'cost' | 'loss' | 'mixed' | 'none'
   amount_note: string
+  /** Thin evidence: the amount is already rounded and is shown with "about". */
+  amount_rough: boolean
   best_for_money: boolean
   keeps_in_use: boolean
+  next_step: string
+}
+
+/** One combination of repairs the calculation evaluated: one possible cause per finding. */
+export interface RepairScenarioTotal {
+  condition: string
+  work: string[]
+  subtotal: Money | null
+  unpriced: string[]
+  partial: string[]
+}
+
+export interface RepairBreakdown {
+  total: Money | null
+  complete: boolean
+  scenarios: RepairScenarioTotal[]
+  parts: RepairCostPart[]
+  caveat: string
+}
+
+export interface RecyclingAdvice {
+  recommended: boolean
+  reason: string
+  action: string
 }
 
 export interface RecommendationResult {
   ranked: RankedOption[]
+  repair_breakdown: RepairBreakdown | null
+  recycling: RecyclingAdvice | null
   headline_note: string
   options: ActionOption[]
   financial_ranking: Ranking

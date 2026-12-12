@@ -79,6 +79,37 @@ class RepairCostPart(BaseModel):
     cost: Money | None  # None = no price was found for this repair
     basis: str  # how it was priced, in plain words
     sources: list[SourceLink] = []
+    # The findings this repair might address, and whether it is only one of several possible causes.
+    possible_for: list[str] = []
+    alternative: bool = False
+    # Which price records were used: same model, a close match, or only a similar-model reference (not used).
+    evidence: str = ""
+
+
+class RepairScenarioTotal(BaseModel):
+    """One combination of repairs the calculation evaluated: one possible cause per finding."""
+
+    condition: str  # when this combination applies, e.g. "If the sound fault is the speaker itself"
+    work: list[str]
+    subtotal: Money | None  # None when something in it has no price
+    unpriced: list[str] = []
+    partial: list[str] = []  # priced without labour
+
+
+class RepairBreakdown(BaseModel):
+    """How the repair estimate was built. The cards, the breakdown and the report all read this."""
+
+    total: Money | None  # range over the fully priced scenarios only
+    complete: bool
+    scenarios: list[RepairScenarioTotal] = []
+    parts: list[RepairCostPart] = []
+    caveat: str = ""  # what the total leaves out, in plain words
+
+
+class RecyclingAdvice(BaseModel):
+    recommended: bool
+    reason: str
+    action: str
 
 
 class ActionOption(BaseModel):
@@ -182,11 +213,16 @@ class RankedOption(BaseModel):
     amount: Money | None = None  # always positive; amount_kind says whether it is money in or out
     amount_kind: Literal["gain", "cost", "loss", "mixed", "none"] = "none"
     amount_note: str = ""
+    # True when the evidence is thin, so the card shows a rounded "about" figure; details keep the exact values.
+    amount_rough: bool = False
     best_for_money: bool = False
     keeps_in_use: bool = False
+    next_step: str = ""
 
 
 class RecommendationResult(BaseModel):
+    repair_breakdown: RepairBreakdown | None = None
+    recycling: RecyclingAdvice | None = None
     ranked: list[RankedOption] = []
     # A short headline for when no option can be ranked (e.g. inspect a safety risk first).
     headline_note: str = ""

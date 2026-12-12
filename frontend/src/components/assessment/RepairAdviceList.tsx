@@ -78,7 +78,7 @@ export function RepairAdviceList({ advice }: { advice: RepairAdvice[] }) {
                 )}
                 {a.grade_after && a.grade_after !== a.grade_now && (
                   <>
-                    <dt className="text-muted">Grade after repair</dt>
+                    <dt className="text-muted">Grade if the repair fixes it</dt>
                     <dd className="text-ink">
                       {a.grade_now} → {a.grade_after}
                       {a.value_gain && <> · sale value about {formatMoney(a.value_gain)} higher</>}

@@ -539,8 +539,9 @@ def test_four_options_are_ranked_with_reasons_and_labelled_amounts():
                record("repair_quote", 6000, 6000, "not_applicable").model_copy(update={"scenario_id": "display_panel"})]
     result = recommendations.recommend(snapshot_with(records, answers))
     r = ranked(result)
-    assert r["reuse"].status == "unsuitable" and "level 3" in r["reuse"].reason
-    assert result.ranked[0].action == "resell_as_is" and r["resell_as_is"].amount_label == "Estimated shop buyback"
+    assert r["reuse"].status == "unsuitable" and "display" in r["reuse"].reason
+    assert result.ranked[0].action == "resell_as_is" and r["resell_as_is"].amount_label == "Rough shop buyback estimate"
+    assert "No repair needed" not in r["resell_as_is"].reason and "unlikely to pay off" in r["resell_as_is"].reason
     loss = r["repair_then_resell"]
     assert loss.amount_label == "Estimated loss" and loss.amount_kind == "loss" and (loss.amount.min, loss.amount.max) == (5000, 5000)
     assert loss.rank == max(x.rank for x in result.ranked if x.rank)
@@ -549,9 +550,9 @@ def test_four_options_are_ranked_with_reasons_and_labelled_amounts():
 def test_asking_price_is_labelled_as_a_reference_and_pending_checks_are_named():
     answers = [a for a in all_pass() if a.check_id != "touch"]
     r = ranked(recommendations.recommend(snapshot_with([record("asking_price", 9000, 9000, "working")], all_pass())))
-    assert r["resell_as_is"].amount_label in ("Reference asking price", "Estimated shop buyback")
+    assert r["resell_as_is"].amount_label in ("Reference asking price", "Rough shop buyback estimate")
     top = recommendations.recommend(snapshot_with([record("buyback_offer", 8000, 9000, "working")], answers)).ranked[0]
-    assert "Not checked yet" in top.reason and "Touch" in top.reason
+    assert "not done yet" in top.reason and "Touch" in top.next_step
 
 
 def test_trade_in_credit_is_not_used_as_the_buyback_baseline():
@@ -570,3 +571,82 @@ def test_a_business_is_a_buyback_shop_only_with_supporting_evidence():
     from app.services.local_services import category_evidence
     assert category_evidence("ร้านรับซื้อมือถือมือสอง", "buyback")
     assert category_evidence("Sunshine Primary School", "buyback") is None
+
+
+def scen(rec, scenario, level="close"):
+    return rec.model_copy(update={"scenario_id": scenario, "match_level": level})
+
+
+def test_a_severe_fault_in_one_function_limits_the_device_but_does_not_make_it_unusable():
+    sound = CheckResponse(check_id="sound", answer="fail", level=4, details=["Is it the same with headphones: Headphones sound fine"])
+    r = ranked(recommendations.recommend(snapshot_with([record("buyback_offer", 8000, 9000, "working")], all_pass(sound=sound))))
+    assert r["reuse"].status == "ranked" and "built-in speaker fails, but headphones work" in r["reuse"].reason
+    assert "Sold with its faults (sound)" in r["resell_as_is"].reason
+
+
+def test_repair_breakdown_lists_each_evaluated_scenario_and_what_has_no_price():
+    # Sound fault: the speaker itself (no price) or the board (priced). Alternatives, never added together.
+    answers = all_pass(sound=CheckResponse(check_id="sound", answer="fail", level=3))
+    records = [record("buyback_offer", 8000, 8000, "working"),
+               scen(record("repair_quote", 1500, 3000, "not_applicable"), "board_level")]
+    result = recommendations.recommend(snapshot_with(records, answers))
+    b = result.repair_breakdown
+    assert (b.total.min, b.total.max) == (1500, 3000) and not b.complete
+    by_work = {tuple(sc.work): sc for sc in b.scenarios}
+    assert by_work[("Internal board repair",)].subtotal.max == 3000 and "the sound fault needs internal board repair" in by_work[("Internal board repair",)].condition
+    assert by_work[("Speaker repair",)].subtotal is None and by_work[("Speaker repair",)].unpriced == ["Speaker repair"]
+    assert "may be higher if a separate speaker repair is needed" in b.caveat and "not a guaranteed maximum" in b.caveat
+    assert all(p.alternative for p in b.parts)
+    fix = ranked(result)["repair_then_reuse"]
+    assert fix.amount_rough and "worse" not in (fix.amount_note + ranked(result)["repair_then_resell"].amount_note)
+
+
+def test_one_confirmed_repair_and_independent_repairs_add_up():
+    one = recommendations.recommend(snapshot_with(
+        [record("buyback_offer", 8000, 8000, "working"), scen(record("repair_quote", 1000, 1500, "not_applicable"), "battery", "exact")],
+        all_pass(battery=CheckResponse(check_id="battery", answer="fail", level=3)))).repair_breakdown
+    assert len(one.scenarios) == 1 and one.complete and one.caveat == "" and one.parts[0].evidence == "Prices for this exact model."
+    two = recommendations.recommend(snapshot_with(
+        [record("buyback_offer", 8000, 8000, "working"), scen(record("repair_quote", 1000, 1500, "not_applicable"), "battery"),
+         scen(record("repair_quote", 500, 700, "not_applicable"), "port_repair")],
+        all_pass(battery=CheckResponse(check_id="battery", answer="fail", level=3),
+                 ports=CheckResponse(check_id="ports", answer="fail", level=3)))).repair_breakdown
+    assert (two.total.min, two.total.max) == (1500, 2200) and len(two.scenarios) == 1
+
+
+def test_a_similar_model_reference_is_shown_but_not_used():
+    answers = all_pass(battery=CheckResponse(check_id="battery", answer="fail", level=3))
+    records = [record("buyback_offer", 8000, 8000, "working"), scen(record("repair_quote", 900, 900, "not_applicable"), "battery", "indicative")]
+    result = recommendations.recommend(snapshot_with(records, answers))
+    assert result.repair_breakdown.total is None and "similar-model reference" in result.repair_breakdown.parts[0].evidence
+    assert ranked(result)["repair_then_reuse"].status == "not_evaluated" and ranked(result)["repair_then_resell"].amount is None
+
+
+def test_a_single_asking_price_is_a_reference_with_its_source_count_and_a_rounded_amount():
+    r = ranked(recommendations.recommend(snapshot_with([record("asking_price", 1480, 1480, "working")], all_pass())))["resell_as_is"]
+    assert r.amount_rough and r.amount.min == round(r.amount.min, -2)
+    if r.amount_label == "Reference asking price":
+        assert "From 1 listing" in r.amount_note and "not a market average" in r.amount_note
+
+
+def test_repair_then_sell_gain_loss_and_a_range_that_crosses_zero():
+    answers = all_pass(battery=CheckResponse(check_id="battery", answer="fail", level=3))
+    def fix_sell(lo, hi):
+        records = [record("buyback_offer", 8000, 8000, "working"), scen(record("repair_quote", lo, hi, "not_applicable"), "battery")]
+        return ranked(recommendations.recommend(snapshot_with(records, answers)))["repair_then_resell"]
+    assert fix_sell(1000, 1500).amount_kind == "gain" and fix_sell(1000, 1500).amount_label == "Estimated net after repair"
+    assert fix_sell(9000, 9500).amount_label == "Estimated loss" and fix_sell(9000, 9500).amount.min == 1000
+    crossing = fix_sell(7000, 9000)
+    assert crossing.amount_kind == "mixed" and crossing.amount is None and "either way" in crossing.reason
+    assert "loss of THB 1,000" in crossing.amount_note and "gain of THB 1,000" in crossing.amount_note
+
+
+def test_recycling_is_recommended_only_when_no_option_is_workable():
+    # High repair cost, but selling as it is still works: recycling is not recommended.
+    answers = all_pass(battery=CheckResponse(check_id="battery", answer="fail", level=3))
+    records = [record("buyback_offer", 8000, 8000, "working"), scen(record("repair_quote", 20000, 20000, "not_applicable"), "battery")]
+    advice = recommendations.recommend(snapshot_with(records, answers)).recycling
+    assert not advice.recommended and "high repair cost alone" in advice.reason.lower()
+    # Does not power on and nothing can be priced: recycling is the remaining route.
+    dead = recommendations.recommend(snapshot_with([], all_pass(power_on=CheckResponse(check_id="power_on", answer="fail", level=4)))).recycling
+    assert dead.recommended and dead.action
