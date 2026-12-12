@@ -96,8 +96,12 @@ export function AssessmentProvider({ children }: { children: ReactNode }) {
 
     const a: AssessmentActions = {
       setDevice(deviceType) {
-        if (stateRef.current.deviceType !== deviceType) revokeAll(stateRef.current)
+        const before = stateRef.current
+        if (before.deviceType === deviceType) return
+        // Photos are kept and moved to the matching views; only the follow-up photos of the old analysis go.
+        Object.values(before.reviews).forEach((r) => r.extraPhotos.forEach((p) => URL.revokeObjectURL(p.url)))
         dispatch({ type: 'device/set', deviceType })
+        stateRef.current.photos.forEach(checkPhoto)
       },
       setSlotPhoto(slot, photo) {
         stateRef.current.photos.filter((p) => p.slot === slot).forEach((p) => URL.revokeObjectURL(p.url))

@@ -59,6 +59,19 @@ export const devices: DeviceConfig[] = [
   },
 ]
 
+/** The matching view on the other device type, so photos can follow a change of type. Left and right keep their ids. */
+const VIEW_PAIRS: [laptop: string, mobile: string][] = [
+  ['screen', 'front'],
+  ['lid', 'back'],
+  ['keyboard', 'top'],
+  ['underside', 'bottom'],
+]
+
+export function matchingView(slot: string, to: DeviceType): string {
+  const pair = VIEW_PAIRS.find((p) => p.includes(slot))
+  return pair ? pair[to === 'laptop' ? 0 : 1] : slot
+}
+
 export const deviceById = Object.fromEntries(devices.map((d) => [d.id, d])) as Record<DeviceType, DeviceConfig>
 
 export function viewLabel(device: DeviceType | null, slot: string): string {
