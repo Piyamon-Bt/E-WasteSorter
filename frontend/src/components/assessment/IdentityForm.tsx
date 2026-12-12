@@ -116,7 +116,7 @@ export function IdentityForm() {
 
       <DeviceDetailsForm isIphone={state.deviceType === 'mobile' && /apple|iphone/i.test(`${fields.brand} ${fields.model}`)} />
 
-      {named && state.deviceType && <WrongDeviceType chosen={state.deviceType} actual={named} from="model" />}
+      {named && state.deviceType && <WrongDeviceType chosen={state.deviceType} actual={named} />}
 
       <div className="flex flex-wrap gap-3">
         <Button onClick={confirm} disabled={!fields.brand.trim() || !fields.model.trim() || !!named}>

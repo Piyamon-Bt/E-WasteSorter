@@ -281,7 +281,7 @@ export function ReviewPanel() {
 
   return (
     <div className="space-y-10">
-      {actualType && state.deviceType && <WrongDeviceType chosen={state.deviceType} actual={actualType} from="photos" />}
+      {actualType && state.deviceType && <WrongDeviceType chosen={state.deviceType} actual={actualType} />}
       {result.source === 'simulated' && (
         <p className="inline-block rounded-sm border border-line px-3 py-1.5 text-[14px] text-ink">
           Simulated observations — not derived from your photos.
